@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// DESIGN.md §8: alerts follow the reference — radius 10, 12px/500 text,
+// DESIGN.md §8: alerts follow the reference — radius 12, 12px/500 text,
 // three styles: soft (tint), filled (solid) and outlined.
 const alertVariants = cva(
   "group/alert relative grid w-full items-start gap-0.5 rounded-lg border border-transparent px-4 py-3 text-left text-sm has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-3 *:[svg]:row-span-2 *:[svg]:mt-0.5 *:[svg]:size-4.5 *:[svg]:text-current",

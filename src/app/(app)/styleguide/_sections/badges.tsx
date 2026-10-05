@@ -6,7 +6,7 @@ import { ACTIVE_STAGES, EXIT_STAGES } from "@/lib/stages"
 import type { Tone } from "@/lib/tones"
 import { Group, Section } from "../_components/section"
 
-const TONES: Tone[] = ["primary", "secondary", "success", "warning", "destructive", "info", "teal", "indigo", "orange", "neutral"]
+const TONES: Tone[] = ["primary", "secondary", "success", "warning", "destructive", "info", "teal", "indigo", "sky", "neutral"]
 
 export function BadgesSection() {
   return (

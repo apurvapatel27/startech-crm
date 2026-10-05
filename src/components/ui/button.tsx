@@ -5,10 +5,10 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { tone as toneClasses, TONES, type Tone } from "@/lib/tones"
 
-// DESIGN.md §8: every button is a pill, 14px regular, no uppercase.
+// DESIGN.md §8: 12px-radius buttons in Roboto 500, like startechcareer.com; icon buttons stay round.
 const buttonVariants = cva(
   [
-    "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-pill border border-transparent font-normal whitespace-nowrap select-none",
+    "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent font-medium whitespace-nowrap select-none",
     "transition-[background-color,color,filter,border-color] duration-150 ease-standard outline-none",
     "focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     "disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground",
@@ -33,14 +33,14 @@ const buttonVariants = cva(
         sm: "h-8 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-4",
         default: "h-9 px-4 text-sm",
         lg: "h-10.5 px-5.5 text-base",
-        "icon-sm": "size-7 [&_svg:not([class*='size-'])]:size-4",
-        icon: "size-8.5",
-        "icon-lg": "size-10",
-        fab: "size-14 shadow-popover [&_svg:not([class*='size-'])]:size-6",
-        "fab-sm": "size-10 shadow-popover",
+        "icon-sm": "size-7 rounded-full [&_svg:not([class*='size-'])]:size-4",
+        icon: "size-8.5 rounded-full",
+        "icon-lg": "size-10 rounded-full",
+        fab: "size-14 rounded-full shadow-popover [&_svg:not([class*='size-'])]:size-6",
+        "fab-sm": "size-10 rounded-full shadow-popover",
         // Alias used by shadcn internals.
         xs: "h-7 px-2 text-xs",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-xs": "size-6 rounded-full [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
     compoundVariants: [

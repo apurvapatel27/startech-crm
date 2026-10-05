@@ -14,7 +14,7 @@ type KanbanColumnProps = {
   className?: string
 }
 
-// DESIGN.md §8 "Kanban": tinted columns (radius 10), 16/500 title with + and ⋮ icon buttons.
+// DESIGN.md §8 "Kanban": tinted columns (radius 12), 16/500 title with + and ⋮ icon buttons.
 export function KanbanColumn({ stage, count, children, className }: KanbanColumnProps) {
   const meta = STAGE_META[stage]
   return (
@@ -46,7 +46,7 @@ type KanbanCardProps = {
   className?: string
 }
 
-// White card, radius 10, card shadow (1px border in dark mode). Footer: follow-up date + solid tag.
+// White card, radius 12, card shadow (1px border in dark mode). Footer: follow-up date + solid tag.
 export function KanbanCard({ lead, now, vendorName, dragging, className }: KanbanCardProps) {
   const due = lead.nextFollowUpAt
   const overdue = due !== null && new Date(due) < now

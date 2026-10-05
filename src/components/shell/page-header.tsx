@@ -15,13 +15,13 @@ type PageHeaderProps = {
   className?: string
 }
 
-// DESIGN.md §2 "Page header": 18/500 title + breadcrumb on the left, mini-stats with bar
+// DESIGN.md §2 "Page header": 20/700 serif title + breadcrumb on the left, mini-stats with bar
 // sparklines on the right. Stacks on mobile with the stats on one row below.
 export function PageHeader({ title, breadcrumbs, stats, actions, className }: PageHeaderProps) {
   return (
     <div className={cn("mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="min-w-0">
-        <h1 className="text-lg font-medium text-foreground">{title}</h1>
+        <h1 className="font-heading text-xl font-bold text-foreground">{title}</h1>
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mt-1">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm">

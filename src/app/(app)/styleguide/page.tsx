@@ -40,7 +40,7 @@ export default function StyleguidePage() {
         breadcrumbs={[{ label: "Home", href: "/calls" }, { label: "Styleguide" }]}
         stats={[
           { label: "Components", value: "34", tone: "primary", data: [4, 6, 5, 8, 7, 9, 8, 10] },
-          { label: "Contrast pairs", value: "100", tone: "secondary", data: [6, 7, 7, 8, 9, 9, 10, 10] },
+          { label: "Contrast pairs", value: "108", tone: "secondary", data: [6, 7, 7, 8, 9, 9, 10, 10] },
         ]}
       />
       <nav aria-label="Styleguide sections" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:px-0">

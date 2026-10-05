@@ -13,18 +13,19 @@ const NEUTRALS = [
   { name: "muted-foreground", className: "bg-muted-foreground" },
   { name: "foreground", className: "bg-foreground" },
   { name: "brand", className: "bg-brand" },
+  { name: "navy", className: "bg-navy" },
 ] as const
 
 const HUES: { tone: Exclude<Tone, "neutral">; use: string }[] = [
-  { tone: "primary", use: "Actions, links, New" },
-  { tone: "secondary", use: "Active nav, Attempting" },
+  { tone: "primary", use: "Brand coral: actions, active nav, New" },
+  { tone: "secondary", use: "Brand teal: Proposal sent" },
   { tone: "success", use: "Enrolled, success" },
   { tone: "warning", use: "Call back, due soon" },
   { tone: "destructive", use: "Overdue, Payment pending" },
   { tone: "info", use: "Interested" },
   { tone: "indigo", use: "Consultation booked" },
   { tone: "teal", use: "Consultation done" },
-  { tone: "orange", use: "Proposal sent" },
+  { tone: "sky", use: "Attempting" },
 ]
 
 const QUIET = [
@@ -106,11 +107,12 @@ function Palette({ mode, t }: { mode: "light" | "dark"; t: TokenMap }) {
 
 const TYPE = [
   { className: "text-3xl font-medium", spec: "30 / 500", use: "Stat number" },
-  { className: "text-2xl font-bold", spec: "24 / 700", use: "Login heading" },
+  { className: "font-heading text-2xl font-bold", spec: "24 / 700", use: "Login heading (serif)" },
   { className: "text-xl font-medium", spec: "20 / 500", use: "Dialog title, KPI value" },
-  { className: "text-lg font-medium", spec: "18 / 500", use: "Page and card titles" },
+  { className: "font-heading text-lg font-bold", spec: "18 / 700", use: "Page and card titles (serif)" },
   { className: "text-base font-medium", spec: "16 / 500", use: "List primary, column title" },
-  { className: "text-sm", spec: "14 / 400", use: "Body, buttons, table cells" },
+  { className: "text-sm", spec: "14 / 400", use: "Body, table cells" },
+  { className: "text-sm font-medium", spec: "14 / 500", use: "Buttons" },
   { className: "text-sm font-semibold", spec: "14 / 600", use: "Form labels" },
   { className: "text-xs", spec: "12 / 400", use: "Chips, meta, captions" },
   { className: "text-2xs", spec: "11 / 400", use: "Tags, axis labels" },
@@ -120,10 +122,10 @@ const RADII = [
   { className: "rounded-xs", spec: "3px", use: "Checkbox" },
   { className: "rounded-sm", spec: "5px", use: "Tag, event chip" },
   { className: "rounded-md", spec: "8px", use: "Status chip" },
-  { className: "rounded-lg", spec: "10px", use: "Card, input, dialog" },
+  { className: "rounded-lg", spec: "12px", use: "Card, button, input, dialog" },
   { className: "rounded-xl", spec: "16px", use: "Metric chip" },
   { className: "rounded-2xl", spec: "20px", use: "Note bubble" },
-  { className: "rounded-pill", spec: "30px", use: "Button, nav item" },
+  { className: "rounded-pill", spec: "pill", use: "Nav item, badge" },
   { className: "rounded-full", spec: "50%", use: "Avatar, icon button" },
 ]
 
@@ -151,7 +153,7 @@ export function FoundationsSection() {
     <Section
       id="foundations"
       title="Foundations"
-      description="Colour tokens in both themes with live contrast ratios read from globals.css. Every text pair is at least 4.5:1; muted grey is for secondary text only (≥3:1)."
+      description="Colour tokens in both themes with live contrast ratios read from globals.css. Every text pair, including muted grey, is at least 4.5:1."
     >
       <Group label="Colour" className="grid w-full gap-4 lg:grid-cols-2">
         <Palette mode="light" t={tokens.light} />
@@ -159,7 +161,7 @@ export function FoundationsSection() {
       </Group>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Group label="Type scale · Poppins" className="flex-col items-stretch gap-2">
+        <Group label="Type scale · Roboto, serif titles" className="flex-col items-stretch gap-2">
           {TYPE.map((row) => (
             <div key={row.spec + row.use} className="flex items-baseline gap-4 border-b pb-2 last:border-0">
               <span className="w-16 shrink-0 text-2xs text-muted-foreground tabular">{row.spec}</span>

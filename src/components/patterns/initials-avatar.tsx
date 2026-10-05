@@ -3,7 +3,7 @@ import { initials } from "@/lib/format"
 import { tone, type Tone } from "@/lib/tones"
 import { cn } from "@/lib/utils"
 
-const AVATAR_TONES: Tone[] = ["primary", "secondary", "success", "warning", "info", "teal", "indigo", "orange", "destructive"]
+const AVATAR_TONES: Tone[] = ["primary", "secondary", "success", "warning", "info", "teal", "indigo", "sky", "destructive"]
 
 /** Stable tone for a name, so a person keeps the same colour everywhere. */
 export function toneForName(name: string): Tone {

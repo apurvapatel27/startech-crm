@@ -10,7 +10,7 @@ export const TONES = [
   "info",
   "teal",
   "indigo",
-  "orange",
+  "sky",
   "neutral",
 ] as const
 
@@ -106,14 +106,14 @@ export const tone: Record<Tone, ToneClasses> = {
     dot: "bg-indigo",
     edge: "border-l-indigo",
   },
-  orange: {
-    solid: "bg-orange text-orange-foreground",
-    soft: "bg-orange-soft text-orange-fg",
-    outline: "border-orange/50 text-orange-fg hover:bg-orange-soft",
-    ghost: "text-orange-fg hover:bg-orange-soft",
-    text: "text-orange-fg",
-    dot: "bg-orange",
-    edge: "border-l-orange",
+  sky: {
+    solid: "bg-sky text-sky-foreground",
+    soft: "bg-sky-soft text-sky-fg",
+    outline: "border-sky/50 text-sky-fg hover:bg-sky-soft",
+    ghost: "text-sky-fg hover:bg-sky-soft",
+    text: "text-sky-fg",
+    dot: "bg-sky",
+    edge: "border-l-sky",
   },
   neutral: {
     solid: "bg-muted text-foreground",

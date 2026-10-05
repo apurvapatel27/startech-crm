@@ -11,10 +11,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Typography: Poppins (DESIGN.md §6). Tailwind's default size scale already
-     matches the reference: xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  /* Typography (DESIGN.md §6): Roboto for UI text, and the same serif stack as
+     startechcareer.com for page and card titles. Tailwind's default size scale:
+     xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --text-2xs: 11px;
   --text-2xs--line-height: 16px;
   --text-sm--line-height: 21px;
@@ -37,10 +38,10 @@
   --radius-xs: 3px;
   --radius-sm: 5px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 20px;
-  --radius-pill: 30px;
+  --radius-pill: 9999px;
 
   /* Shadows (DESIGN.md §5); dark values swap via the --elev-* variables */
   --shadow-card: var(--elev-card);
@@ -72,9 +73,10 @@
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
 
-  /* Brand blue: top bar, charts, focus borders, large text */
+  /* Brand coral: focus borders, progress, active markers. Navy: top bar. */
   --color-brand: var(--brand);
-  --color-topbar: var(--brand);
+  --color-navy: var(--navy);
+  --color-topbar: var(--topbar);
   --color-topbar-foreground: #ffffff;
 
   /* Hues. Each has: fill, text-on-fill (-foreground), tint (-soft), readable text (-fg). */
@@ -118,10 +120,10 @@
   --color-indigo-soft: var(--indigo-soft);
   --color-indigo-fg: var(--indigo-fg);
 
-  --color-orange: var(--orange);
-  --color-orange-foreground: var(--orange-foreground);
-  --color-orange-soft: var(--orange-soft);
-  --color-orange-fg: var(--orange-fg);
+  --color-sky: var(--sky);
+  --color-sky-foreground: var(--sky-foreground);
+  --color-sky-soft: var(--sky-soft);
+  --color-sky-fg: var(--sky-fg);
 
   /* Quiet hues for pipeline exits (Nurture, Not interested, Bad data) */
   --color-slate-soft: var(--slate-soft);
@@ -142,8 +144,8 @@
   /* Sidebar */
   --color-sidebar: var(--card);
   --color-sidebar-foreground: var(--foreground);
-  --color-sidebar-primary: var(--secondary);
-  --color-sidebar-primary-foreground: var(--secondary-foreground);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent);
   --color-sidebar-accent-foreground: var(--primary-fg);
   --color-sidebar-border: var(--border);
@@ -151,31 +153,35 @@
 }
 
 :root, .light {
-  --radius: 10px;
+  --radius: 12px;
 
-  --background: #eef5f9;
-  --foreground: #3a4752;
+  /* Neutrals follow startechcareer.com: near-black text, #666 secondary text, white cards. */
+  --background: #f4f6f7;
+  --foreground: #1a1a1a;
   --card: #ffffff;
   --popover: #ffffff;
-  --muted: #eaeef2;
-  --muted-foreground: #768b9e;
-  --accent: #edf5fd;
-  --border: #ebf1f6;
-  --input: #dee2e6;
-  --ring: #1b84ff;
-  --overlay: rgb(0 0 0 / 0.5);
+  --muted: #f1f3f4;
+  --muted-foreground: #666666;
+  --accent: #fff3ee;
+  --border: #e6e9eb;
+  --input: #d4d4d4;
+  --ring: #f9744b;
+  --overlay: rgb(16 41 55 / 0.55);
 
-  --brand: #1b84ff;
+  /* Brand: coral #F9744B, deep teal #124D54, navy #102937 */
+  --brand: #f9744b;
+  --navy: #102937;
+  --topbar: #102937;
 
-  --primary: #1773de;
-  --primary-foreground: #ffffff;
-  --primary-soft: #edf5fd;
-  --primary-fg: #166cd1;
+  --primary: #f9744b;
+  --primary-foreground: #102937;
+  --primary-soft: #fff1eb;
+  --primary-fg: #b4421c;
 
-  --secondary: #43ced7;
-  --secondary-foreground: #174a4e;
-  --secondary-soft: #f2fcfc;
-  --secondary-fg: #27787d;
+  --secondary: #124d54;
+  --secondary-foreground: #ffffff;
+  --secondary-soft: #e5f0f1;
+  --secondary-fg: #124d54;
 
   --success: #2cd07e;
   --success-foreground: #0f4a2c;
@@ -194,7 +200,7 @@
 
   --info: #725af2;
   --info-foreground: #ffffff;
-  --info-soft: #e9e5ff;
+  --info-soft: #eeebff;
   --info-fg: #6550d7;
 
   --teal: #39b69a;
@@ -207,10 +213,10 @@
   --indigo-soft: #eaf0ff;
   --indigo-fg: #3e62db;
 
-  --orange: #f7742d;
-  --orange-foreground: #47210c;
-  --orange-soft: #fff3ec;
-  --orange-fg: #b05320;
+  --sky: #2aa3dc;
+  --sky-foreground: #082b3c;
+  --sky-soft: #e9f6fc;
+  --sky-fg: #146d97;
 
   --slate-soft: #eaf0f3;
   --slate-fg: #4d6472;
@@ -219,71 +225,81 @@
   --stone-line: #c3ccd5;
   --stone-fg: #5f6c78;
 
-  --chart-1: #1b84ff;
-  --chart-2: #43ced7;
-  --chart-3: #f8285a;
-  --chart-4: #725af2;
-  --chart-5: #f6c000;
+  --chart-1: #f9744b;
+  --chart-2: #2a9d8f;
+  --chart-3: #264653;
+  --chart-4: #e9c46a;
+  --chart-5: #725af2;
   --chart-6: #2cd07e;
 
-  --elev-card: 0 3px 4px 0 rgb(0 0 0 / 0.03), 0 0 1px 0 rgb(0 0 0 / 0.1);
-  --elev-popover: 0 0 2px 0 rgb(145 158 171 / 0.3), 0 12px 24px -4px rgb(145 158 171 / 0.12);
-  --elev-dialog: 0 0 1px 0 rgb(0 0 0 / 0.31), 0 24px 36px -8px rgb(0 0 0 / 0.25);
-  --elev-sidebar: 1px 0 20px 0 rgb(0 0 0 / 0.08);
+  /* Tailwind-style shadows, as on startechcareer.com */
+  --elev-card: 0 1px 2px 0 rgb(16 41 55 / 0.05), 0 0 0 1px rgb(16 41 55 / 0.06);
+  --elev-popover: 0 0 0 1px rgb(16 41 55 / 0.06), 0 10px 15px -3px rgb(16 41 55 / 0.1), 0 4px 6px -4px rgb(16 41 55 / 0.1);
+  --elev-dialog: 0 0 0 1px rgb(16 41 55 / 0.06), 0 25px 50px -12px rgb(16 41 55 / 0.25);
+  --elev-sidebar: 1px 0 0 0 rgb(16 41 55 / 0.06);
 }
+
 
 .dark {
-  --background: #1c222e;
-  --foreground: #e8e8e9;
-  --card: #171c26;
-  --popover: #1f2633;
-  --muted: #232a36;
-  --muted-foreground: #b2b4b7;
-  --accent: #1e2f42;
-  --border: #2a3342;
-  --input: #364152;
-  --ring: #1b84ff;
+  /* Navy night: surfaces are shades of the brand navy. */
+  --background: #08141b;
+  --foreground: #e9eef1;
+  --card: #0e212b;
+  --popover: #132a36;
+  --muted: #152d3a;
+  --muted-foreground: #a6b5be;
+  --accent: #173341;
+  --border: #1d3644;
+  --input: #2b4858;
+  --ring: #f9744b;
   --overlay: rgb(0 0 0 / 0.6);
 
-  --primary-soft: #1e2f42;
-  --primary-fg: #3f98ff;
+  --topbar: #102937;
 
-  --secondary-soft: #1b3a44;
-  --secondary-fg: #43ced7;
+  --primary-soft: #3a261f;
+  --primary-fg: #ff9a76;
 
-  --success-soft: #1b3c34;
+  --secondary: #1b6670;
+  --secondary-soft: #123840;
+  --secondary-fg: #6fc6cc;
+
+  --success-soft: #133a2e;
   --success-fg: #2cd07e;
 
-  --warning-soft: #4d3a2a;
+  --warning-soft: #3d3420;
   --warning-fg: #f6c000;
 
-  --destructive-soft: #4b313d;
+  --destructive-soft: #3f2232;
   --destructive-fg: #fb7a99;
 
-  --info-soft: #2b2a4a;
-  --info-fg: #9887f6;
+  --info-soft: #262848;
+  --info-fg: #a091f7;
 
-  --teal-soft: #1a3a35;
-  --teal-fg: #39b69a;
+  --teal-soft: #11392f;
+  --teal-fg: #45c4a7;
 
-  --indigo-soft: #232e4d;
-  --indigo-fg: #7392fa;
+  --indigo-soft: #1c2b4d;
+  --indigo-fg: #829ffb;
 
-  --orange-soft: #4a3029;
-  --orange-fg: #f87e3c;
+  --sky-soft: #10334a;
+  --sky-fg: #5cc3f2;
 
-  --slate-soft: #232b36;
+  --slate-soft: #1a2e3a;
   --slate-fg: #a9bac6;
-  --mauve-soft: #2e2730;
+  --mauve-soft: #2a2630;
   --mauve-fg: #c9b3bc;
-  --stone-line: #4a5566;
+  --stone-line: #45586a;
   --stone-fg: #a3aeb9;
 
-  --elev-card: 0 0 2px 0 rgb(145 158 171 / 0.3), 0 12px 24px -4px rgb(145 158 171 / 0.02);
-  --elev-popover: 0 0 2px 0 rgb(0 0 0 / 0.5), 0 12px 24px -4px rgb(0 0 0 / 0.4);
-  --elev-dialog: 0 0 1px 0 rgb(0 0 0 / 0.6), 0 24px 36px -8px rgb(0 0 0 / 0.5);
-  --elev-sidebar: 1px 0 20px 0 rgb(0 0 0 / 0.25);
+  --chart-2: #3bb3a4;
+  --chart-3: #8fb3c7;
+
+  --elev-card: 0 0 0 1px rgb(255 255 255 / 0.04), 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --elev-popover: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 24px -4px rgb(0 0 0 / 0.5);
+  --elev-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 36px -8px rgb(0 0 0 / 0.6);
+  --elev-sidebar: 1px 0 0 0 rgb(255 255 255 / 0.05);
 }
+
 
 @layer base {
   * {
@@ -319,15 +335,19 @@
   }
 }
 
-/* Sidebar profile banner and login panel: brand gradient with a soft dot grid.
-   Replaces the reference's illustration (DESIGN.md §17). */
+/* Sidebar profile banner and login panel: navy-to-teal with a coral glow and the
+   faint grid used on startechcareer.com. Replaces the reference's illustration (DESIGN.md §17). */
 @utility bg-brand-pattern {
-  background-color: var(--brand);
+  background-color: #102937;
   background-image:
-    radial-gradient(rgb(255 255 255 / 0.18) 1px, transparent 1.5px),
-    linear-gradient(135deg, var(--brand) 0%, var(--secondary) 100%);
+    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 100% 0%, rgb(249 116 75 / 0.4) 0%, transparent 60%),
+    linear-gradient(135deg, #102937 0%, #124d54 100%);
   background-size:
-    14px 14px,
+    20px 20px,
+    20px 20px,
+    100% 100%,
     100% 100%;
 }
 

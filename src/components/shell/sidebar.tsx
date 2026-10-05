@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils"
 import { NAV } from "./nav"
 
 // DESIGN.md §2: 256px white sidebar, profile banner, section labels, pill nav items.
-// Active item is the solid secondary (teal) pill; hover is a primary tint.
+// Active item is the solid coral pill with navy text; hover is a coral tint.
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
 

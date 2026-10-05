@@ -23,7 +23,7 @@ import { Logo } from "./logo"
 import { SidebarContent } from "./sidebar"
 import { ThemeToggle } from "./theme-toggle"
 
-// White icons on the blue bar, with a translucent white hover.
+// White icons on the navy bar, with a translucent white hover.
 const barButton =
   "text-topbar-foreground hover:bg-topbar-foreground/15 hover:text-topbar-foreground focus-visible:ring-topbar-foreground/60 focus-visible:ring-offset-topbar"
 

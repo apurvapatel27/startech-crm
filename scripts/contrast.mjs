@@ -28,18 +28,22 @@ const light = block(":root, .light");
 const themes = { light, dark: { ...light, ...block(".dark") } };
 
 const AA = 4.5;
-const hues = ["primary", "secondary", "success", "warning", "destructive", "info", "teal", "indigo", "orange"];
+const hues = ["primary", "secondary", "success", "warning", "destructive", "info", "teal", "indigo", "sky"];
 const pairs = [
   ["foreground", "background", AA],
   ["foreground", "card", AA],
   ["foreground", "popover", AA],
   ["foreground", "muted", AA],
   ["primary-fg", "accent", AA],
-  // Muted text is approved at the reference value for secondary text only (DESIGN.md §7).
-  ["muted-foreground", "card", 3],
-  ["muted-foreground", "background", 3],
-  // White logo and icons on the brand top bar: large text / UI graphics need 3:1.
-  ["#ffffff", "brand", 3],
+  ["muted-foreground", "card", AA],
+  ["muted-foreground", "background", AA],
+  ["muted-foreground", "muted", AA],
+  ["primary-fg", "background", AA],
+  // White text and icons on the navy top bar and sidebar banner.
+  ["#ffffff", "topbar", AA],
+  ["#ffffff", "navy", AA],
+  // Active sidebar pill: navy text on coral.
+  ["primary-foreground", "brand", AA],
   ...hues.flatMap((h) => [
     [`${h}-foreground`, h, AA],
     [`${h}-fg`, `${h}-soft`, AA],
