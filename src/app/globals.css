@@ -1,0 +1,351 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * StarTech Career CRM design tokens. Source of truth: DESIGN.md.
+ * Every colour, radius, shadow and size used by pages comes from here.
+ * Contrast of every text/background pair is verified by `npm run check:contrast`.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Typography: Poppins (DESIGN.md §6). Tailwind's default size scale already
+     matches the reference: xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-sm--line-height: 21px;
+  --text-lg--line-height: 26px;
+  --text-3xl--line-height: 36px;
+
+  /* Breakpoints mirror the reference (MUI): sidebar becomes permanent at lg. */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1200px;
+  --breakpoint-xl: 1536px;
+
+  /* Layout */
+  --spacing-topbar: 64px;
+  --spacing-sidebar: 256px;
+  --container-content: 1200px;
+  --container-drawer: 560px;
+
+  /* Radius (DESIGN.md §4) */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-pill: 30px;
+
+  /* Shadows (DESIGN.md §5); dark values swap via the --elev-* variables */
+  --shadow-card: var(--elev-card);
+  --shadow-popover: var(--elev-popover);
+  --shadow-dialog: var(--elev-dialog);
+  --shadow-sidebar: var(--elev-sidebar);
+
+  /* Motion (DESIGN.md §13) */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-heartbit: heartbit 1.5s var(--ease-standard) infinite;
+  @keyframes heartbit {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    80%, 100% { transform: scale(2.2); opacity: 0; }
+  }
+
+  /* Neutrals */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  /* Brand blue: top bar, charts, focus borders, large text */
+  --color-brand: var(--brand);
+  --color-topbar: var(--brand);
+  --color-topbar-foreground: #ffffff;
+
+  /* Hues. Each has: fill, text-on-fill (-foreground), tint (-soft), readable text (-fg). */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-secondary-fg: var(--secondary-fg);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-success-fg: var(--success-fg);
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-fg: var(--warning-fg);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-fg: var(--destructive-fg);
+
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-info-fg: var(--info-fg);
+
+  --color-teal: var(--teal);
+  --color-teal-foreground: var(--teal-foreground);
+  --color-teal-soft: var(--teal-soft);
+  --color-teal-fg: var(--teal-fg);
+
+  --color-indigo: var(--indigo);
+  --color-indigo-foreground: var(--indigo-foreground);
+  --color-indigo-soft: var(--indigo-soft);
+  --color-indigo-fg: var(--indigo-fg);
+
+  --color-orange: var(--orange);
+  --color-orange-foreground: var(--orange-foreground);
+  --color-orange-soft: var(--orange-soft);
+  --color-orange-fg: var(--orange-fg);
+
+  /* Quiet hues for pipeline exits (Nurture, Not interested, Bad data) */
+  --color-slate-soft: var(--slate-soft);
+  --color-slate-fg: var(--slate-fg);
+  --color-mauve-soft: var(--mauve-soft);
+  --color-mauve-fg: var(--mauve-fg);
+  --color-stone-line: var(--stone-line);
+  --color-stone-fg: var(--stone-fg);
+
+  /* Charts (DESIGN.md §9) */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+
+  /* Sidebar */
+  --color-sidebar: var(--card);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--secondary);
+  --color-sidebar-primary-foreground: var(--secondary-foreground);
+  --color-sidebar-accent: var(--accent);
+  --color-sidebar-accent-foreground: var(--primary-fg);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+}
+
+:root, .light {
+  --radius: 10px;
+
+  --background: #eef5f9;
+  --foreground: #3a4752;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --muted: #eaeef2;
+  --muted-foreground: #768b9e;
+  --accent: #edf5fd;
+  --border: #ebf1f6;
+  --input: #dee2e6;
+  --ring: #1b84ff;
+  --overlay: rgb(0 0 0 / 0.5);
+
+  --brand: #1b84ff;
+
+  --primary: #1773de;
+  --primary-foreground: #ffffff;
+  --primary-soft: #edf5fd;
+  --primary-fg: #166cd1;
+
+  --secondary: #43ced7;
+  --secondary-foreground: #174a4e;
+  --secondary-soft: #f2fcfc;
+  --secondary-fg: #27787d;
+
+  --success: #2cd07e;
+  --success-foreground: #0f4a2c;
+  --success-soft: #edfdf2;
+  --success-fg: #1a7e4c;
+
+  --warning: #f6c000;
+  --warning-foreground: #5c4800;
+  --warning-soft: #fffcf0;
+  --warning-fg: #886900;
+
+  --destructive: #df2451;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fff0f4;
+  --destructive-fg: #d3224d;
+
+  --info: #725af2;
+  --info-foreground: #ffffff;
+  --info-soft: #e9e5ff;
+  --info-fg: #6550d7;
+
+  --teal: #39b69a;
+  --teal-foreground: #113a30;
+  --teal-soft: #e8f7f3;
+  --teal-fg: #267a67;
+
+  --indigo: #4369ed;
+  --indigo-foreground: #ffffff;
+  --indigo-soft: #eaf0ff;
+  --indigo-fg: #3e62db;
+
+  --orange: #f7742d;
+  --orange-foreground: #47210c;
+  --orange-soft: #fff3ec;
+  --orange-fg: #b05320;
+
+  --slate-soft: #eaf0f3;
+  --slate-fg: #4d6472;
+  --mauve-soft: #f4eef1;
+  --mauve-fg: #74596a;
+  --stone-line: #c3ccd5;
+  --stone-fg: #5f6c78;
+
+  --chart-1: #1b84ff;
+  --chart-2: #43ced7;
+  --chart-3: #f8285a;
+  --chart-4: #725af2;
+  --chart-5: #f6c000;
+  --chart-6: #2cd07e;
+
+  --elev-card: 0 3px 4px 0 rgb(0 0 0 / 0.03), 0 0 1px 0 rgb(0 0 0 / 0.1);
+  --elev-popover: 0 0 2px 0 rgb(145 158 171 / 0.3), 0 12px 24px -4px rgb(145 158 171 / 0.12);
+  --elev-dialog: 0 0 1px 0 rgb(0 0 0 / 0.31), 0 24px 36px -8px rgb(0 0 0 / 0.25);
+  --elev-sidebar: 1px 0 20px 0 rgb(0 0 0 / 0.08);
+}
+
+.dark {
+  --background: #1c222e;
+  --foreground: #e8e8e9;
+  --card: #171c26;
+  --popover: #1f2633;
+  --muted: #232a36;
+  --muted-foreground: #b2b4b7;
+  --accent: #1e2f42;
+  --border: #2a3342;
+  --input: #364152;
+  --ring: #1b84ff;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --primary-soft: #1e2f42;
+  --primary-fg: #3f98ff;
+
+  --secondary-soft: #1b3a44;
+  --secondary-fg: #43ced7;
+
+  --success-soft: #1b3c34;
+  --success-fg: #2cd07e;
+
+  --warning-soft: #4d3a2a;
+  --warning-fg: #f6c000;
+
+  --destructive-soft: #4b313d;
+  --destructive-fg: #fb7a99;
+
+  --info-soft: #2b2a4a;
+  --info-fg: #9887f6;
+
+  --teal-soft: #1a3a35;
+  --teal-fg: #39b69a;
+
+  --indigo-soft: #232e4d;
+  --indigo-fg: #7392fa;
+
+  --orange-soft: #4a3029;
+  --orange-fg: #f87e3c;
+
+  --slate-soft: #232b36;
+  --slate-fg: #a9bac6;
+  --mauve-soft: #2e2730;
+  --mauve-fg: #c9b3bc;
+  --stone-line: #4a5566;
+  --stone-fg: #a3aeb9;
+
+  --elev-card: 0 0 2px 0 rgb(145 158 171 / 0.3), 0 12px 24px -4px rgb(145 158 171 / 0.02);
+  --elev-popover: 0 0 2px 0 rgb(0 0 0 / 0.5), 0 12px 24px -4px rgb(0 0 0 / 0.4);
+  --elev-dialog: 0 0 1px 0 rgb(0 0 0 / 0.6), 0 24px 36px -8px rgb(0 0 0 / 0.5);
+  --elev-sidebar: 1px 0 20px 0 rgb(0 0 0 / 0.25);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+  }
+  html.dark,
+  .dark {
+    color-scheme: dark;
+  }
+  /* .light / .dark wrappers re-theme a subtree (styleguide side-by-side panels). */
+  .light {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-background text-sm text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    @apply bg-primary-soft text-primary-fg;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Sidebar profile banner and login panel: brand gradient with a soft dot grid.
+   Replaces the reference's illustration (DESIGN.md §17). */
+@utility bg-brand-pattern {
+  background-color: var(--brand);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.18) 1px, transparent 1.5px),
+    linear-gradient(135deg, var(--brand) 0%, var(--secondary) 100%);
+  background-size:
+    14px 14px,
+    100% 100%;
+}
+
+/* Hide scrollbars on horizontal strips (tabs, kanban on mobile) while keeping scroll. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
