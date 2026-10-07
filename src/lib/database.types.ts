@@ -306,6 +306,7 @@ export type Database = {
         Returns: { day: string; user_id: string; full_name: string; calls: number; connected: number }[]
       }
       report_funnel: { Args: never; Returns: { stage: LeadStage; leads: number }[] }
+      stage_counts: { Args: { p_owner_id?: string | null }; Returns: { stage: LeadStage; leads: number }[] }
       report_outcomes: { Args: { p_days?: number }; Returns: { outcome: CallOutcome; calls: number }[] }
       report_vendors: { Args: never; Returns: VendorReportRow[] }
     }
