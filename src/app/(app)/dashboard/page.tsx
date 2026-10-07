@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { AppRole, LeadStage, TrendRow } from "@/lib/database.types"
 import { dueLabel, formatDay } from "@/lib/format"
 import { loadCallers } from "@/lib/lead-detail"
+import { OUTCOME_LABEL } from "@/lib/outcomes"
 import { allowed, can } from "@/lib/roles"
 import { requireArea, type Session } from "@/lib/session"
 import { STAGE_META } from "@/lib/stages"
@@ -254,7 +255,7 @@ async function SalesDashboard({ role, team, ownerId }: { role: AppRole; team: bo
             {outcomeTotal === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">No calls in the last 30 days.</p>
             ) : (
-              <CountList sort data={(outcomes.data ?? []).map((o) => ({ name: OUTCOME_NAMES[o.outcome] ?? o.outcome, value: Number(o.calls) }))} />
+              <CountList sort data={(outcomes.data ?? []).map((o) => ({ name: OUTCOME_LABEL[o.outcome], value: Number(o.calls) }))} />
             )}
           </CardContent>
         </Card>
@@ -286,18 +287,6 @@ async function SalesDashboard({ role, team, ownerId }: { role: AppRole; team: bo
       </div>
     </>
   )
-}
-
-const OUTCOME_NAMES: Record<string, string> = {
-  no_answer: "No answer",
-  voicemail: "Voicemail",
-  busy: "Busy",
-  call_back: "Call back",
-  interested: "Interested",
-  consultation_booked: "Consultation booked",
-  not_interested: "Not interested",
-  wrong_number: "Wrong number",
-  do_not_call: "Do not call",
 }
 
 // ─── Lead generation specialist: import stats only ─────────────────────────────
