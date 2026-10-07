@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { logCall } from "@/app/(app)/leads/actions"
 import type { CallOutcome, QueueRow as QueueLead } from "@/lib/database.types"
 import { NEEDS_TIME } from "@/lib/outcomes"
+import { useHydrated } from "@/lib/use-hydrated"
 
 const BUCKETS: { key: QueueLead["bucket"]; label: string; hint: string }[] = [
   { key: "warm", label: "Warm leads due", hint: "Call backs and interested leads whose time has come" },
@@ -26,6 +27,7 @@ type CallQueueProps = { rows: QueueLead[]; showOwner: boolean }
 
 export function CallQueue({ rows, showOwner }: CallQueueProps) {
   const openLead = useOpenLead()
+  const hydrated = useHydrated()
   const [now, setNow] = React.useState(() => new Date())
   const [dialog, setDialog] = React.useState<{ lead: QueueLead; outcome?: CallOutcome } | null>(null)
   const [pending, setPending] = React.useState<Set<string>>(new Set())
@@ -74,7 +76,7 @@ export function CallQueue({ rows, showOwner }: CallQueueProps) {
   let rank = 0
   return (
     <>
-      <div className="flex flex-col gap-5" data-testid="call-queue">
+      <div className="flex flex-col gap-5" data-testid="call-queue" data-hydrated={hydrated || undefined}>
         {BUCKETS.map((bucket) => {
           const items = visible.filter((r) => r.bucket === bucket.key)
           if (items.length === 0) return null

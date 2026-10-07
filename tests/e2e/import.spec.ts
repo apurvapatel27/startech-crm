@@ -19,7 +19,7 @@ test.describe("Lead import", () => {
 
   test("counts duplicates correctly, imports the new rows, and can be undone", async ({ page }) => {
     await page.goto("/import")
-    await page.waitForLoadState("networkidle")
+    await expect(page.getByTestId("import-wizard")).toHaveAttribute("data-hydrated", "true")
     await page.getByTestId("import-file").setInputFiles({ name: "e2e-vendor-list.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) })
 
     // Columns were matched automatically.

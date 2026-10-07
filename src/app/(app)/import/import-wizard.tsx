@@ -31,6 +31,7 @@ import { formatPhone } from "@/lib/phone"
 import { autoMap, hasContact, hasName, IMPORT_FIELDS, type AnalyzedRow, type ImportField, type Mapping } from "@/lib/import-fields"
 import { stageLabel, type StageKey } from "@/lib/stages"
 import { createClient } from "@/lib/supabase/client"
+import { useHydrated } from "@/lib/use-hydrated"
 import { cn } from "@/lib/utils"
 import { createVendor } from "../settings/vendors/actions"
 import type { WorkerIn, WorkerOut } from "./parse.worker"
@@ -61,6 +62,7 @@ type State =
 const stepIndex: Record<State["step"], number> = { upload: 0, sheet: 0, map: 1, review: 2, import: 3, done: 4 }
 
 export function ImportWizard({ vendors: initialVendors }: { vendors: Vendor[] }) {
+  const hydrated = useHydrated()
   const [state, setState] = React.useState<State>({ step: "upload", busy: false })
   const [mapping, setMapping] = React.useState<Mapping | null>(null)
   const [vendors, setVendors] = React.useState(initialVendors)
@@ -253,7 +255,7 @@ export function ImportWizard({ vendors: initialVendors }: { vendors: Vendor[] })
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" data-testid="import-wizard" data-hydrated={hydrated || undefined}>
       <Card>
         <CardContent className="py-5">
           <Stepper steps={STEPS} current={stepIndex[state.step]} />

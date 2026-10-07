@@ -8,14 +8,16 @@ test.describe("Calling", () => {
   test("logging a call updates the queue and the lead's history", async ({ page }) => {
     const id = state().leads.alpha
     await page.goto("/calls")
-    // Wait for hydration so the click reaches React, not the server-rendered button.
-    await page.waitForLoadState("networkidle")
     const row = page.getByTestId("call-queue").locator(`[data-lead-id="${id}"]`)
     await expect(row).toBeVisible()
+    // Clicks before hydration land on server-rendered HTML and do nothing.
+    await expect(page.getByTestId("call-queue")).toHaveAttribute("data-hydrated", "true")
     await row.getByRole("button", { name: "No answer", exact: true }).click()
 
     // Leaves today's queue straight away (next try is tomorrow) and stays gone after a reload.
+    // Wait for the server to confirm first: reloading earlier would cancel the save.
     await expect(row).toHaveCount(0)
+    await expect(page.getByText(`Call logged for ${LEADS.alpha.full_name}`)).toBeVisible()
     await page.reload()
     await expect(page.getByTestId("call-queue").locator(`[data-lead-id="${id}"]`)).toHaveCount(0)
 
