@@ -40,7 +40,9 @@ export function dbMessage(error: PostgrestError) {
           ? "Another lead already has this phone number."
           : /linkedin/.test(error.message)
             ? "Another lead already has this LinkedIn profile."
-            : "That already exists."
+            : /vendors_name/.test(error.message)
+              ? "A vendor with this name already exists."
+              : "That already exists."
     case "23514":
       return /phone_e164/.test(error.message)
         ? "Enter a valid phone number."

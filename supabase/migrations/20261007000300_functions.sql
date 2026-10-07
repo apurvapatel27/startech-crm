@@ -323,14 +323,15 @@ begin
 
   insert into public.leads (
     full_name, phone_e164, email, linkedin_url, university, grad_date, target_role, visa_status,
-    market, timezone, stage, vendor_id, batch_id, imported_by, notes
+    market, timezone, stage, vendor_id, batch_id, imported_by, notes, dnc
   )
   select trim(r.full_name), r.phone_e164, lower(r.email), r.linkedin_url, r.university, r.grad_date,
          r.target_role, r.visa_status, r.market::public.lead_market, r.timezone,
-         coalesce(r.stage, 'new')::public.lead_stage, v_batch.vendor_id, v_batch.id, auth.uid(), r.notes
+         coalesce(r.stage, 'new')::public.lead_stage, v_batch.vendor_id, v_batch.id, auth.uid(), r.notes,
+         coalesce(r.dnc, false)
     from jsonb_to_recordset(p_rows) as r(
       full_name text, phone_e164 text, email text, linkedin_url text, university text, grad_date text,
-      target_role text, visa_status text, market text, timezone text, stage text, notes text)
+      target_role text, visa_status text, market text, timezone text, stage text, notes text, dnc boolean)
    where length(trim(coalesce(r.full_name, ''))) > 0
      and (r.phone_e164 is not null or r.email is not null)
      and (r.phone_e164 is null or r.phone_e164 ~ '^\+[1-9][0-9]{6,14}$')

@@ -12,6 +12,7 @@ type StatCardProps = {
   percent?: number
   icon?: React.ReactNode
   className?: string
+  "data-testid"?: string
 }
 
 const RING: Partial<Record<Tone, "default" | "success" | "warning" | "error" | "neutral">> = {
@@ -23,9 +24,9 @@ const RING: Partial<Record<Tone, "default" | "success" | "warning" | "error" | "
 }
 
 // DESIGN.md §8 "Stat card": title, big coloured number, muted caption, ring chart on the right.
-export function StatCard({ title, value, caption, tone = "primary", percent, icon, className }: StatCardProps) {
+export function StatCard({ title, value, caption, tone = "primary", percent, icon, className, ...rest }: StatCardProps) {
   return (
-    <Card className={className}>
+    <Card className={className} data-testid={rest["data-testid"]}>
       <CardContent className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
