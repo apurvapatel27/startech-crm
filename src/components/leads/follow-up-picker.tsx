@@ -1,5 +1,7 @@
 "use client"
 
+import * as React from "react"
+
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatClock, formatDay, zoneLabel } from "@/lib/format"
@@ -45,13 +47,15 @@ type FollowUpPickerProps = {
 
 export function FollowUpPicker({ id, value, onChange, timeZone, required }: FollowUpPickerProps) {
   const tz = timeZone ?? "America/New_York"
+  // Fixed when the picker opens, so quick picks don't shift while it's on screen.
+  const [openedAt] = React.useState(() => Date.now())
   const picks = [
-    { label: "In 1 hour", at: () => new Date(Date.now() + 3600_000) },
+    { label: "In 1 hour", at: () => new Date(openedAt + 3600_000) },
     { label: "Tonight 7 pm", at: () => atLeadTime(tz, 0, 19) },
     { label: "Tomorrow 10 am", at: () => atLeadTime(tz, 1, 10) },
     { label: "Tomorrow 6 pm", at: () => atLeadTime(tz, 1, 18) },
     { label: "In 3 days", at: () => atLeadTime(tz, 3, 11) },
-  ].filter((p) => p.at().getTime() > Date.now())
+  ].filter((p) => p.at().getTime() > openedAt)
   const chosen = value ? new Date(value) : null
 
   return (
@@ -67,7 +71,7 @@ export function FollowUpPicker({ id, value, onChange, timeZone, required }: Foll
         id={id}
         type="datetime-local"
         value={value}
-        min={toLocalInput(new Date())}
+        min={toLocalInput(new Date(openedAt))}
         onChange={(e) => onChange(e.target.value)}
         required={required}
         aria-describedby={`${id}-message`}
