@@ -9,3 +9,4 @@ tests/e2e/.auth
 tests/e2e/.state.json
 tests/e2e/.report
 tests/e2e/.results
+.provision-*.log

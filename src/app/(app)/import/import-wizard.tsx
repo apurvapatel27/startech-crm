@@ -782,7 +782,8 @@ function ReviewStep({
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
               <Field label="Vendor" htmlFor="vendor" error={tried && (!vendorId || vendorId === NEW_VENDOR) ? "Pick or add the vendor this list came from." : undefined}>
-                <Select value={vendorId} onValueChange={setVendorId}>
+                {/* Radix fires onValueChange("") inside a form when the options change (a vendor was just added); ignore it. */}
+                <Select value={vendorId} onValueChange={(v) => v && setVendorId(v)}>
                   <SelectTrigger id="vendor" className="w-full" aria-invalid={tried && !vendorId} aria-describedby="vendor-message">
                     <SelectValue placeholder="Pick a vendor" />
                   </SelectTrigger>

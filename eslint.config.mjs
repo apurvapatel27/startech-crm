@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Playwright output (bundled trace viewer).
+    "tests/e2e/.report/**",
+    "tests/e2e/.results/**",
+    // Local agent tooling.
+    ".claude/**",
   ]),
 ]);
 

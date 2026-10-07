@@ -37,10 +37,16 @@ const sys = (sql, params) => db.query(sql, params).then((r) => r.rows);
 
 async function createUser(key, role, active = true) {
   const id = uid();
+  // Like Supabase Auth: the row is inserted with provider metadata only, and app_metadata
+  // (role, first-login flag) is written by a later update.
   await sys(
     `insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, $4)`,
-    [id, `${key}-${tag}@test.startech`, { full_name: `${key} ${tag}` }, { role, must_change_password: false }],
+    [id, `${key}-${tag}@test.startech`, { full_name: `${key} ${tag}` }, { provider: "email", providers: ["email"] }],
   );
+  await sys(`update auth.users set raw_app_meta_data = raw_app_meta_data || $2::jsonb where id = $1`, [
+    id,
+    { role, must_change_password: false },
+  ]);
   if (!active) await sys(`update public.profiles set active = false where id = $1`, [id]);
   U[key] = id;
 }
