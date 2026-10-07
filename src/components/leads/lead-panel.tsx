@@ -22,6 +22,7 @@ import { CopyButton } from "@/components/patterns/copy-button"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { Field } from "@/components/patterns/field"
 import { InitialsAvatar } from "@/components/patterns/initials-avatar"
+import { ViewLinkedInButton } from "@/components/patterns/linkedin"
 import { StageBadge, StageDot } from "@/components/patterns/stage-badge"
 import { Timeline, TimelineItem } from "@/components/patterns/timeline"
 import { Badge } from "@/components/ui/badge"
@@ -106,15 +107,16 @@ export function LeadPanel({ bundle, role, userId, callers, onChanged, onDeleted,
         </div>
       </div>
 
-      {lead.phone_e164 && canEdit && !lead.dnc && (
-        <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <ViewLinkedInButton url={lead.linkedin_url} className="flex-1 sm:flex-none" />
+        {lead.phone_e164 && canEdit && !lead.dnc && (
           <Button asChild variant="soft" tone="success" className="flex-1 sm:flex-none">
             <a href={`tel:${lead.phone_e164}`}>
               <PhoneIcon /> Call {formatPhone(lead.phone_e164)}
             </a>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       {canSeeHistory ? (
         <Tabs value={tab} onValueChange={setTab} className="mt-4 min-h-0 flex-1 gap-4">
@@ -415,6 +417,7 @@ function EditLead({ bundle, onDone }: { bundle: LeadBundle; onDone: (changed: bo
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
+    setError(null)
     startTransition(async () => {
       const res = await updateLead({ ...values, next_follow_up_at: fromLocalInput(followUp) })
       if (!res.ok) return setError(res.error)

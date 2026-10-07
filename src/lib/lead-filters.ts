@@ -12,6 +12,8 @@ export type LeadFilters = {
   batch: string | null
   market: "USA" | "Canada" | null
   dnc: boolean
+  /** "yes" (has a LinkedIn profile), "no" or null (either). */
+  linkedin: "yes" | "no" | null
   sort: "created" | "follow_up" | "name" | "updated"
   dir: "asc" | "desc"
   page: number
@@ -35,6 +37,7 @@ export function parseFilters(params: Params): LeadFilters {
   const batch = get(params, "batch")
   const market = get(params, "market")
   const sort = get(params, "sort")
+  const linkedin = get(params, "linkedin")
   const q = get(params, "q")?.trim().slice(0, 100) || null
   return {
     q,
@@ -44,6 +47,7 @@ export function parseFilters(params: Params): LeadFilters {
     batch: batch && UUID.test(batch) ? batch : null,
     market: market === "USA" || market === "Canada" ? market : null,
     dnc: get(params, "dnc") === "1",
+    linkedin: linkedin === "yes" || linkedin === "no" ? linkedin : null,
     sort: sort === "follow_up" || sort === "name" || sort === "updated" ? sort : "created",
     dir: get(params, "dir") === "asc" ? "asc" : "desc",
     page: Math.max(1, Math.min(10_000, Number(get(params, "page")) || 1)),
@@ -60,6 +64,7 @@ export function filtersToParams(f: Partial<LeadFilters>) {
   if (f.batch) p.set("batch", f.batch)
   if (f.market) p.set("market", f.market)
   if (f.dnc) p.set("dnc", "1")
+  if (f.linkedin) p.set("linkedin", f.linkedin)
   if (f.sort && f.sort !== "created") p.set("sort", f.sort)
   if (f.dir && f.dir !== "desc") p.set("dir", f.dir)
   if (f.page && f.page > 1) p.set("page", String(f.page))
@@ -70,6 +75,7 @@ export function filtersToParams(f: Partial<LeadFilters>) {
 type Filterable<T> = {
   eq(column: string, value: unknown): T
   is(column: string, value: null | boolean): T
+  not(column: string, operator: string, value: unknown): T
   or(filters: string): T
   order(column: string, options: { ascending: boolean; nullsFirst?: boolean }): T
 }
@@ -83,6 +89,8 @@ export function applyFilters<T extends Filterable<T>>(query: T, f: LeadFilters):
   if (f.batch) q = q.eq("batch_id", f.batch)
   if (f.market) q = q.eq("market", f.market)
   if (f.dnc) q = q.eq("dnc", true)
+  if (f.linkedin === "yes") q = q.not("linkedin_url", "is", null)
+  else if (f.linkedin === "no") q = q.is("linkedin_url", null)
   if (f.q) {
     // PostgREST filter syntax uses , ( ) and quotes; drop them from the search text.
     const text = f.q.replace(/[,()"'\\%*]/g, " ").trim()

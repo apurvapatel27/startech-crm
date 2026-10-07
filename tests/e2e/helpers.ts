@@ -21,7 +21,12 @@ export const USERS: Record<TestRole, { email: string; name: string; role: "admin
 
 export const LEADS = {
   alpha: { full_name: "E2E Lead Alpha", phone_e164: "+16175550111", owner: "career_advisor" as TestRole },
-  bravo: { full_name: "E2E Lead Bravo", phone_e164: "+16175550122", owner: "career_advisor_b" as TestRole },
+  bravo: {
+    full_name: "E2E Lead Bravo",
+    phone_e164: "+16175550122",
+    linkedin_url: "https://www.linkedin.com/in/e2e-lead-bravo",
+    owner: "career_advisor_b" as TestRole,
+  },
   charlie: { full_name: "E2E Lead Charlie", email: "charlie@e2e.example.com", owner: "career_advisor" as TestRole, importedBy: "lead_gen" as TestRole },
 }
 

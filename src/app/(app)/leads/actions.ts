@@ -105,6 +105,9 @@ export async function updateLead(input: z.input<typeof leadEdit>): Promise<Resul
     const phone = v.phone?.trim() ? normalizePhone(v.phone) : null
     if (v.phone?.trim() && !phone) throw new z.ZodError([{ code: "custom", path: ["phone"], message: "Enter a valid phone number." }])
     const email = v.email || null
+    const linkedin = v.linkedin_url ? cleanLinkedIn(v.linkedin_url) : null
+    if (v.linkedin_url && !linkedin)
+      throw new z.ZodError([{ code: "custom", path: ["linkedin_url"], message: "Enter a LinkedIn profile link, like linkedin.com/in/name." }])
     if (!phone && !email) throw new z.ZodError([{ code: "custom", path: ["phone"], message: "A lead needs a phone number or an email." }])
     const inferred = areaInfo(phone)
     const supabase = await createClient()
@@ -115,7 +118,7 @@ export async function updateLead(input: z.input<typeof leadEdit>): Promise<Resul
           full_name: v.full_name,
           phone_e164: phone,
           email,
-          linkedin_url: v.linkedin_url ? (cleanLinkedIn(v.linkedin_url) ?? v.linkedin_url) : null,
+          linkedin_url: linkedin,
           university: v.university,
           grad_date: v.grad_date,
           target_role: v.target_role,

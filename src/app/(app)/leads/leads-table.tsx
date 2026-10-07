@@ -21,6 +21,7 @@ import { toast } from "sonner"
 import { useOpenLead } from "@/components/leads/lead-drawer"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { InitialsAvatar } from "@/components/patterns/initials-avatar"
+import { LinkedInIcon, LinkedInLink } from "@/components/patterns/linkedin"
 import { StageBadge, StageDot } from "@/components/patterns/stage-badge"
 import { useUser } from "@/components/shell/user-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -56,6 +57,7 @@ export type LeadListRow = Pick<
   | "full_name"
   | "phone_e164"
   | "email"
+  | "linkedin_url"
   | "university"
   | "visa_status"
   | "market"
@@ -121,7 +123,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q])
 
-  const anyFilter = !!(filters.q || filters.stage || filters.owner || filters.vendor || filters.batch || filters.market || filters.dnc)
+  const anyFilter = !!(filters.q || filters.stage || filters.owner || filters.vendor || filters.batch || filters.market || filters.dnc || filters.linkedin)
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const first = total === 0 ? 0 : (filters.page - 1) * PAGE_SIZE + 1
   const last = Math.min(total, filters.page * PAGE_SIZE)
@@ -202,8 +204,26 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
               allLabel="All markets"
               className="w-32"
             />
+            <FilterSelect
+              label="LinkedIn"
+              value={filters.linkedin}
+              onChange={(v) => go({ linkedin: v as "yes" | "no" | null })}
+              options={[
+                {
+                  value: "yes",
+                  label: (
+                    <span className="flex items-center gap-2">
+                      <LinkedInIcon className="text-[#0a66c2] dark:text-[#70b5f9]" /> Has LinkedIn
+                    </span>
+                  ),
+                },
+                { value: "no", label: "No LinkedIn" },
+              ]}
+              allLabel="Any LinkedIn"
+              className="w-40"
+            />
             {anyFilter && (
-              <Button variant="ghost" size="sm" onClick={() => go({ q: null, stage: null, owner: null, vendor: null, batch: null, market: null, dnc: false })}>
+              <Button variant="ghost" size="sm" onClick={() => go({ q: null, stage: null, owner: null, vendor: null, batch: null, market: null, dnc: false, linkedin: null })}>
                 <XIcon /> Clear
               </Button>
             )}
@@ -247,7 +267,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
               title="No leads match these filters"
               description="Try another name or number, or clear the filters."
               action={
-                <Button variant="soft" onClick={() => go({ q: null, stage: null, owner: null, vendor: null, batch: null, market: null, dnc: false })}>
+                <Button variant="soft" onClick={() => go({ q: null, stage: null, owner: null, vendor: null, batch: null, market: null, dnc: false, linkedin: null })}>
                   Clear filters
                 </Button>
               }
@@ -287,6 +307,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                     )}
                     <SortHead label="Lead" sort="name" filters={filters} go={go} />
                     <TableHead>Phone</TableHead>
+                    <TableHead className="w-16 text-center">LinkedIn</TableHead>
                     <TableHead>Stage</TableHead>
                     <TableHead>Advisor</TableHead>
                     <SortHead label="Next follow-up" sort="follow_up" filters={filters} go={go} />
@@ -331,6 +352,9 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap tabular">{formatPhone(lead.phone_e164) || "—"}</TableCell>
+                      <TableCell className="text-center">
+                        <LinkedInLink url={lead.linkedin_url} name={lead.full_name} />
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           <StageBadge stage={lead.stage} dot />
@@ -373,6 +397,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                       <FollowUp lead={lead} now={now} />
                     </span>
                   </button>
+                  <LinkedInLink url={lead.linkedin_url} name={lead.full_name} className="mt-1.5 shrink-0" />
                 </li>
               ))}
             </ul>

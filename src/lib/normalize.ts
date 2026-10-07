@@ -23,6 +23,8 @@ export function cleanLinkedIn(raw: unknown): string | null {
     } catch {
       // keep the raw handle
     }
+    // Profile handles are letters, digits, "-" and "_" (older ones may have other letters or dots).
+    if (!/^[\p{L}\p{N}_.-]{2,100}$/u.test(handle)) return null
     return `https://www.linkedin.com/${m[1]!.toLowerCase()}/${handle.toLowerCase()}`
   }
   if (/^[a-z0-9][a-z0-9-]{2,99}$/i.test(s)) return `https://www.linkedin.com/in/${s.toLowerCase()}`

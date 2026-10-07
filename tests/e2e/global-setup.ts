@@ -33,6 +33,7 @@ export default async function globalSetup(config: FullConfig) {
         full_name: l.full_name,
         phone_e164: "phone_e164" in l ? l.phone_e164 : null,
         email: "email" in l ? l.email : null,
+        linkedin_url: "linkedin_url" in l ? l.linkedin_url : null,
         owner_id: users[l.owner],
         imported_by: "importedBy" in l ? users[l.importedBy] : null,
         timezone: "America/New_York",

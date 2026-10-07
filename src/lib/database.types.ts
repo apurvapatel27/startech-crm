@@ -170,6 +170,7 @@ export type QueueRow = {
   created_at: string
   bucket: "warm" | "new" | "retry" | "later"
   rank: number
+  linkedin_url: string | null
 }
 
 export type BoardRow = {

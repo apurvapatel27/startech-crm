@@ -12,7 +12,7 @@ import { LeadsTable, type LeadListRow } from "./leads-table"
 export const metadata: Metadata = { title: "All leads" }
 
 const COLUMNS =
-  "id, full_name, phone_e164, email, university, visa_status, market, timezone, stage, owner_id, vendor_id, batch_id, attempts, next_follow_up_at, last_called_at, dnc, created_at, owner:profiles!leads_owner_id_fkey(full_name), vendor:vendors!leads_vendor_id_fkey(name)"
+  "id, full_name, phone_e164, email, linkedin_url, university, visa_status, market, timezone, stage, owner_id, vendor_id, batch_id, attempts, next_follow_up_at, last_called_at, dnc, created_at, owner:profiles!leads_owner_id_fkey(full_name), vendor:vendors!leads_vendor_id_fkey(name)"
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const session = await requireArea("leads")

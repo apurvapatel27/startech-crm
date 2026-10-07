@@ -12,12 +12,13 @@ import { formatPhone, inCallingHours } from "@/lib/phone"
 import { cn } from "@/lib/utils"
 import { CopyButton } from "./copy-button"
 import { InitialsAvatar } from "./initials-avatar"
+import { ViewLinkedInButton } from "./linkedin"
 import { StageBadge } from "./stage-badge"
 
 export type QueueRowLead = Pick<
   QueueLead,
   "id" | "full_name" | "phone_e164" | "university" | "visa_status" | "timezone" | "stage" | "attempts" | "next_follow_up_at"
-> & { owner_name?: string | null }
+> & { owner_name?: string | null; linkedin_url?: string | null }
 
 type QueueRowProps = {
   rank: number
@@ -83,6 +84,7 @@ export function QueueRow({ rank, lead, now, showOwner, onOutcome, onOpen, onLogC
           </Badge>
         )}
         <div className="flex items-center gap-1">
+          <ViewLinkedInButton url={lead.linkedin_url} size="sm" className="mr-1 max-sm:hidden" />
           {lead.phone_e164 && <CopyButton value={formatPhone(lead.phone_e164)} label="phone" className="hidden sm:inline-flex" />}
           {onLogCall && (
             <Tooltip>
@@ -103,13 +105,14 @@ export function QueueRow({ rank, lead, now, showOwner, onOutcome, onOpen, onLogC
           )}
         </div>
       </div>
-      {(onOutcome || due) && (
+      {(onOutcome || due || lead.linkedin_url) && (
         <div className="flex flex-wrap gap-2 pl-8 sm:pl-21">
           {due && (
             <Badge shape="chip" tone={overdue ? "destructive" : "warning"} className="sm:hidden">
               {dueLabel(due, now)}
             </Badge>
           )}
+          {lead.linkedin_url && <ViewLinkedInButton url={lead.linkedin_url} size="sm" className="sm:hidden" />}
           {onOutcome &&
             QUICK_OUTCOMES.map((o) => (
               <Button key={o} variant="soft" tone={OUTCOME_TONE[o]} size="sm" onClick={() => onOutcome(o)} disabled={pending}>
