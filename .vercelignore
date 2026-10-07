@@ -1,0 +1,11 @@
+# Never upload local secrets or test artifacts with `vercel deploy`.
+.env*
+!.env.example
+.claude
+.shots
+.next
+node_modules
+tests/e2e/.auth
+tests/e2e/.state.json
+tests/e2e/.report
+tests/e2e/.results
