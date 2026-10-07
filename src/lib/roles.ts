@@ -23,6 +23,23 @@ export const ROLE_DESCRIPTION: Record<Role, string> = {
   lead_gen: "Imports leads and sees vendor quality. Read-only on their imports.",
 }
 
+/** Names on the login page role picker, and in its "wrong role" message. */
+export const LOGIN_ROLE_LABEL: Record<Role, string> = {
+  admin: "Admin",
+  sales_manager: "Sales Manager",
+  career_advisor: "Career Advisor",
+  lead_gen: "Lead Specialist",
+}
+
+export const LOGIN_ROLE_HINT: Record<Role, string> = {
+  admin: "Users, settings and every lead.",
+  sales_manager: "Assigns leads and runs the team.",
+  career_advisor: "Calls and follows up your leads.",
+  lead_gen: "Imports lists and tracks vendors.",
+}
+
+export const isRole = (value: unknown): value is Role => typeof value === "string" && (ROLES as string[]).includes(value)
+
 export type Area =
   | "dashboard"
   | "calls"

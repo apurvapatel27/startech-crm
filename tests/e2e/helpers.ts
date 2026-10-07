@@ -55,8 +55,20 @@ export async function apiAs(role: TestRole): Promise<SupabaseClient> {
   return client
 }
 
-export async function signIn(page: Page, email: string, password: string) {
+export const ROLE_LABEL = { admin: "Admin", sales_manager: "Sales Manager", career_advisor: "Career Advisor", lead_gen: "Lead Specialist" } as const
+export type DbRole = keyof typeof ROLE_LABEL
+
+/** Picks a role card on the login page. */
+export const pickRole = (page: Page, role: DbRole) =>
+  page.getByTestId("role-picker").getByText(ROLE_LABEL[role], { exact: true }).click()
+
+/** Signs in through the login page. The role card defaults to the test user's real role. */
+export async function signIn(page: Page, email: string, password: string, role?: DbRole) {
   await page.goto("/login")
+  await page.locator('[data-testid="login-form"][data-hydrated="true"]').waitFor()
+  const pick = role ?? Object.values(USERS).find((u) => u.email === email)?.role
+  if (!pick) throw new Error(`No role for ${email}`)
+  await pickRole(page, pick)
   await page.locator("#email").fill(email)
   await page.locator("#password").fill(password)
   await page.getByRole("button", { name: /^sign in$/i }).click()

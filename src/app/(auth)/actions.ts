@@ -4,10 +4,10 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
-import { homeFor } from "@/lib/roles"
+import { homeFor, isRole, LOGIN_ROLE_LABEL } from "@/lib/roles"
 import { createAdminClient, createClient, createRecoveryClient } from "@/lib/supabase/server"
 
-export type FormState = { error?: string; done?: boolean; email?: string } | undefined
+export type FormState = { error?: string; done?: boolean; email?: string; role?: string } | undefined
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address.")
 
@@ -20,6 +20,8 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
     .object({ email, password: z.string().min(1, "Enter your password.") })
     .safeParse({ email: form.get("email"), password: form.get("password") })
   if (!parsed.success) return { error: parsed.error.issues[0]!.message, email: String(form.get("email") ?? "") }
+  const picked = form.get("role")
+  if (!isRole(picked)) return { error: "Choose your role first.", email: parsed.data.email }
 
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data)
@@ -43,6 +45,13 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
   if (!profile || !profile.active) {
     await supabase.auth.signOut()
     return { error: "This account is deactivated. Ask your Admin if you need access again.", email: parsed.data.email }
+  }
+  // The picker only checks; the role always comes from the account (and RLS).
+  if (profile.role !== picked) {
+    await supabase.auth.signOut()
+    const real = LOGIN_ROLE_LABEL[profile.role]
+    const article = /^[AEIOU]/.test(real) ? "an" : "a"
+    return { error: `This account is ${article} ${real} account. Choose ${real} to sign in.`, email: parsed.data.email, role: picked }
   }
   if (profile.must_change_password) redirect("/set-password")
   redirect(safeNext(form.get("next")) ?? homeFor(profile.role))
