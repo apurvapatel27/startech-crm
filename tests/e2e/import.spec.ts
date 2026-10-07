@@ -22,8 +22,9 @@ test.describe("Lead import", () => {
     await expect(page.getByTestId("import-wizard")).toHaveAttribute("data-hydrated", "true")
     await page.getByTestId("import-file").setInputFiles({ name: "e2e-vendor-list.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) })
 
-    // Columns were matched automatically.
-    await expect(page.getByTestId("column-mapping")).toBeVisible()
+    // Columns were matched automatically. The first visit after a deploy downloads the parser
+    // (SheetJS, in a Web Worker) from a cold CDN, so allow it more time.
+    await expect(page.getByTestId("column-mapping")).toBeVisible({ timeout: 45_000 })
     await expect(page.getByTestId("file-preview").locator("tbody tr")).toHaveCount(6)
     await page.getByTestId("check-duplicates").click()
 
