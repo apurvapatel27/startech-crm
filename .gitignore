@@ -43,3 +43,8 @@ next-env.d.ts
 # local screenshots
 /.shots
 /reference/**/.probe*.json
+
+# Deploy credentials (never commit)
+.env.deploy
+/data/
+!.env.example

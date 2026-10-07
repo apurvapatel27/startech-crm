@@ -1,0 +1,300 @@
+// Database-level permission tests. Runs every rule of the permission matrix against a real
+// Postgres with the migrations applied, acting as each role exactly the way Supabase does
+// (role "authenticated" + JWT "sub" claim).
+//
+//   DATABASE_URL=postgres://postgres@localhost:5499/crm_test node --test tests/db/
+//
+// Works against a fresh local database (tests/db/supabase-stub.sql + migrations). It creates its
+// own users and data and removes them at the end.
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import pg from "pg";
+
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const uid = () => crypto.randomUUID();
+const tag = Math.random().toString(36).slice(2, 8);
+const U = {};
+
+/** Runs SQL as a signed-in user (or anon when id is null), in its own transaction. */
+async function as(id, sql, params = []) {
+  await db.query("begin");
+  try {
+    if (id === "anon") {
+      await db.query("set local role anon");
+    } else {
+      await db.query("set local role authenticated");
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id, role: "authenticated" })]);
+    }
+    const res = await db.query(sql, params);
+    await db.query("commit");
+    return res.rows;
+  } catch (e) {
+    await db.query("rollback");
+    throw e;
+  }
+}
+const sys = (sql, params) => db.query(sql, params).then((r) => r.rows);
+
+async function createUser(key, role, active = true) {
+  const id = uid();
+  await sys(
+    `insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, $4)`,
+    [id, `${key}-${tag}@test.startech`, { full_name: `${key} ${tag}` }, { role, must_change_password: false }],
+  );
+  if (!active) await sys(`update public.profiles set active = false where id = $1`, [id]);
+  U[key] = id;
+}
+
+const phone = (n) => `+1617555${String(n).padStart(4, "0")}`;
+let vendorId, batchId, leadA, leadB;
+
+before(async () => {
+  await db.connect();
+  await createUser("admin", "admin");
+  await createUser("manager", "sales_manager");
+  await createUser("advA", "career_advisor");
+  await createUser("advB", "career_advisor");
+  await createUser("leadgen", "lead_gen");
+  await createUser("gone", "career_advisor", false);
+  // Other advisors from earlier runs would change auto-assign maths.
+  await sys(`update public.profiles set active = false where role = 'career_advisor' and id <> all($1::uuid[])`, [[U.advA, U.advB]]);
+});
+
+after(async () => {
+  await sys(`delete from public.leads where imported_by = any($1::uuid[])`, [Object.values(U)]);
+  await sys(`delete from public.import_batches where imported_by = any($1::uuid[])`, [Object.values(U)]);
+  await sys(`delete from public.vendors where name like $1`, [`%${tag}%`]);
+  await sys(`delete from auth.users where id = any($1::uuid[])`, [Object.values(U)]);
+  await db.end();
+});
+
+describe("profiles and anonymous access", () => {
+  test("new auth users get a profile with the role from app_metadata", async () => {
+    const [p] = await sys(`select role, must_change_password from public.profiles where id = $1`, [U.leadgen]);
+    assert.equal(p.role, "lead_gen");
+    assert.equal(p.must_change_password, false);
+  });
+
+  test("signed-out visitors cannot read anything", async () => {
+    await assert.rejects(as("anon", `select * from public.leads`), /permission denied/);
+    await assert.rejects(as("anon", `select * from public.profiles`), /permission denied/);
+    await assert.rejects(as("anon", `select public.call_queue()`), /permission denied/);
+  });
+
+  test("only Admin can change roles", async () => {
+    const rows = await as(U.manager, `update public.profiles set role = 'admin' where id = $1 returning id`, [U.manager]);
+    assert.equal(rows.length, 0);
+    const ok = await as(U.admin, `update public.profiles set full_name = full_name where id = $1 returning id`, [U.advA]);
+    assert.equal(ok.length, 1);
+  });
+});
+
+describe("import (lead gen specialist)", () => {
+  test("lead gen can add a vendor and start a batch", async () => {
+    [{ id: vendorId }] = await as(U.leadgen, `insert into public.vendors (name, cost_per_lead_usd) values ($1, 2.5) returning id`, [`Vendor ${tag}`]);
+    [{ id: batchId }] = await as(
+      U.leadgen,
+      `insert into public.import_batches (vendor_id, file_name, list_name, imported_by, rows_total) values ($1, 'list.csv', 'Fall list', $2, 4) returning id`,
+      [vendorId, U.leadgen],
+    );
+    assert.ok(batchId);
+  });
+
+  test("advisors cannot import or start batches", async () => {
+    await assert.rejects(
+      as(U.advA, `insert into public.import_batches (file_name, list_name, imported_by) values ('x.csv', 'x', $1)`, [U.advA]),
+      /row-level security/,
+    );
+    await assert.rejects(as(U.advA, `select * from public.find_existing_contacts('{}', '{}', '{}')`), /cannot import/);
+  });
+
+  test("import_leads skips rows that collide with each other or bad rows", async () => {
+    const rows = [
+      { full_name: "Aarav Patel", phone_e164: phone(1), email: `aarav.${tag}@example.com`, market: "USA", timezone: "America/New_York" },
+      { full_name: "Ananya Reddy", phone_e164: phone(2), email: `ananya.${tag}@example.com`, stage: "callback" },
+      { full_name: "Aarav again", phone_e164: phone(1) }, // same phone as row 1
+      { full_name: "", email: `blank.${tag}@example.com` }, // no name
+      { full_name: "Rohan Mehta", email: `rohan.${tag}@example.com`, linkedin_url: `https://www.linkedin.com/in/rohan-${tag}` },
+    ];
+    const [{ import_leads: added }] = await as(U.leadgen, `select public.import_leads($1, $2)`, [batchId, JSON.stringify(rows)]);
+    assert.equal(added, 3);
+  });
+
+  test("duplicate lookup sees every lead but returns only the values asked about", async () => {
+    const found = await as(U.leadgen, `select * from public.find_existing_contacts($1, $2, $3)`, [
+      [phone(1), phone(999)],
+      [`rohan.${tag}@example.com`],
+      [`https://www.linkedin.com/in/rohan-${tag}`],
+    ]);
+    assert.deepEqual(found.map((f) => f.kind).sort(), ["email", "linkedin", "phone"]);
+  });
+
+  test("lead gen sees only their imports, read-only, and no call history", async () => {
+    const mine = await as(U.leadgen, `select id, stage from public.leads where batch_id = $1`, [batchId]);
+    assert.equal(mine.length, 3);
+    assert.ok(mine.some((l) => l.stage === "callback"), "call status mapped to stage");
+    const upd = await as(U.leadgen, `update public.leads set notes = 'x' where batch_id = $1 returning id`, [batchId]);
+    assert.equal(upd.length, 0);
+    await assert.rejects(as(U.leadgen, `select public.log_call($1, 'interested')`, [mine[0].id]), /cannot log calls/);
+    await assert.rejects(as(U.leadgen, `select public.change_stage($1, 'interested')`, [[mine[0].id]]), /cannot change stages/);
+    await assert.rejects(as(U.leadgen, `select public.log_export(1, '{}')`), /cannot export/);
+    const vendors = await as(U.leadgen, `select * from public.report_vendors()`);
+    assert.ok(vendors.find((v) => v.vendor_id === vendorId));
+  });
+
+  test("lead gen cannot see other people's batches", async () => {
+    await as(U.manager, `insert into public.import_batches (file_name, list_name, imported_by) values ('m.csv', 'manager list', $1)`, [U.manager]);
+    const seen = await as(U.leadgen, `select imported_by from public.import_batches`);
+    assert.ok(seen.every((b) => b.imported_by === U.leadgen));
+  });
+});
+
+describe("assignment", () => {
+  test("advisors see nothing before assignment; managers see the unassigned pool", async () => {
+    assert.equal((await as(U.advA, `select id from public.leads where batch_id = $1`, [batchId])).length, 0);
+    assert.equal((await as(U.manager, `select id from public.leads where batch_id = $1 and owner_id is null`, [batchId])).length, 3);
+  });
+
+  test("only Admin and Sales manager can assign", async () => {
+    const ids = (await sys(`select id from public.leads where batch_id = $1`, [batchId])).map((r) => r.id);
+    await assert.rejects(as(U.advA, `select public.assign_leads($1, $2)`, [ids, U.advA]), /Only an Admin or Sales manager/);
+    await assert.rejects(as(U.leadgen, `select * from public.auto_assign($1)`, [ids]), /Only an Admin or Sales manager/);
+  });
+
+  test("auto-assign splits leads evenly across active career advisors", async () => {
+    const ids = (await sys(`select id from public.leads where batch_id = $1 order by created_at`, [batchId])).map((r) => r.id);
+    const res = await as(U.manager, `select * from public.auto_assign($1)`, [ids]);
+    const counts = res.map((r) => r.assigned).sort();
+    assert.deepEqual(counts, [1, 2]);
+    assert.ok(res.every((r) => [U.advA, U.advB].includes(r.owner_id)), "never assigns to deactivated users");
+    const owned = await sys(`select id, owner_id from public.leads where batch_id = $1`, [batchId]);
+    leadA = owned.find((l) => l.owner_id === U.advA)?.id;
+    leadB = owned.find((l) => l.owner_id === U.advB)?.id;
+    assert.ok(leadA && leadB);
+  });
+});
+
+describe("career advisor isolation", () => {
+  test("an advisor cannot read another advisor's lead by id", async () => {
+    assert.equal((await as(U.advA, `select id from public.leads where id = $1`, [leadB])).length, 0);
+    assert.equal((await as(U.advA, `select id from public.leads where id = $1`, [leadA])).length, 1);
+  });
+
+  test("an advisor cannot edit, log calls on, or read history of another advisor's lead", async () => {
+    assert.equal((await as(U.advA, `update public.leads set notes = 'x' where id = $1 returning id`, [leadB])).length, 0);
+    await assert.rejects(as(U.advA, `select public.log_call($1, 'interested')`, [leadB]), /not assigned to you/);
+    await assert.rejects(
+      as(U.advA, `insert into public.calls (lead_id, user_id, outcome) values ($1, $2, 'interested')`, [leadB, U.advA]),
+      /row-level security/,
+    );
+    assert.equal((await as(U.advA, `select * from public.stage_history where lead_id = $1`, [leadB])).length, 0);
+  });
+
+  test("an advisor cannot hand a lead to someone else or delete it", async () => {
+    await assert.rejects(as(U.advA, `update public.leads set owner_id = $2 where id = $1`, [leadA, U.advB]), /Only an Admin or Sales manager can assign/);
+    assert.equal((await as(U.advA, `delete from public.leads where id = $1 returning id`, [leadA])).length, 0);
+    await assert.rejects(as(U.advA, `select public.log_export(1, '{}')`), /cannot export/);
+    await assert.rejects(as(U.advA, `select * from public.report_vendors()`), /cannot see vendor reports/);
+  });
+
+  test("a deactivated user can read nothing, even with a valid token", async () => {
+    await sys(`update public.leads set owner_id = $2 where id = $1`, [leadA, U.gone]);
+    assert.equal((await as(U.gone, `select id from public.leads`)).length, 0);
+    assert.equal((await as(U.gone, `select id from public.profiles where id <> $1`, [U.gone])).length, 0);
+    await sys(`update public.leads set owner_id = $2 where id = $1`, [leadA, U.advA]);
+  });
+});
+
+describe("call logging, queue and history", () => {
+  test("logging a call sets stage, attempts and follow-up, and writes history and audit", async () => {
+    await sys(`update public.leads set stage = 'new' where id = $1`, [leadA]);
+    const [{ log_call: r }] = await as(U.advA, `select public.log_call($1, 'call_back', 'Call after 7 pm', now() + interval '2 hours', 120)`, [leadA]);
+    assert.equal(r.stage, "callback");
+    assert.equal(r.attempts, 1);
+    const [lead] = await as(U.advA, `select stage, attempts, next_follow_up_at, last_called_at from public.leads where id = $1`, [leadA]);
+    assert.equal(lead.stage, "callback");
+    assert.ok(lead.last_called_at);
+    const calls = await as(U.advA, `select outcome, note, user_id from public.calls where lead_id = $1`, [leadA]);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].user_id, U.advA);
+    const hist = await sys(`select from_stage, to_stage, source, changed_by from public.stage_history where lead_id = $1 order by id`, [leadA]);
+    assert.equal(hist.at(-1).source, "call");
+    assert.equal(hist.at(-1).changed_by, U.advA);
+    const audit = await sys(`select action from public.audit_log where entity_id = $1 or details->>'lead_id' = $1`, [leadA]);
+    assert.ok(audit.some((a) => a.action === "call.log"));
+    assert.ok(audit.some((a) => a.action === "lead.update"));
+  });
+
+  test("positive outcomes never move a lead backwards", async () => {
+    await as(U.manager, `select public.change_stage($1, 'proposal_sent', 'board')`, [[leadA]]);
+    const [{ log_call: r }] = await as(U.advA, `select public.log_call($1, 'interested')`, [leadA]);
+    assert.equal(r.stage, "proposal_sent");
+  });
+
+  test("queue order: overdue warm leads, then new leads, then retries", async () => {
+    // Leads owned by advisor B: new, retry due, warm overdue, and one not due yet.
+    const mk = (name, n, extra) => sys(
+      `insert into public.leads (full_name, phone_e164, owner_id, stage, attempts, next_follow_up_at, imported_by)
+       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+      [name, phone(n), U.advB, ...extra, U.leadgen]);
+    await mk("Q New", 60, ["new", 0, null]);
+    await mk("Q Retry", 61, ["attempting", 2, new Date(Date.now() - 3600e3)]);
+    await mk("Q Warm", 62, ["callback", 1, new Date(Date.now() - 600e3)]);
+    await mk("Q Tomorrow", 63, ["attempting", 1, new Date(Date.now() + 3 * 86400e3)]);
+    const queue = await as(U.advB, `select full_name, bucket from public.call_queue() where full_name like 'Q %' order by rank`);
+    assert.deepEqual(queue.map((q) => q.full_name), ["Q Warm", "Q New", "Q Retry"]);
+    const other = await as(U.advA, `select full_name from public.call_queue() where full_name like 'Q %'`);
+    assert.equal(other.length, 0, "advisors only get their own queue");
+  });
+
+  test("the 6th unanswered attempt moves a lead to Nurture; DNC leaves every queue", async () => {
+    const [{ id }] = await sys(
+      `insert into public.leads (full_name, phone_e164, owner_id, stage, attempts, imported_by) values ('Six Tries', $1, $2, 'attempting', 5, $3) returning id`,
+      [phone(70), U.advB, U.leadgen]);
+    const [{ log_call: r }] = await as(U.advB, `select public.log_call($1, 'no_answer')`, [id]);
+    assert.equal(r.stage, "nurture");
+    const [{ log_call: d }] = await as(U.advB, `select public.log_call($1, 'do_not_call')`, [id]);
+    assert.equal(d.dnc, true);
+    const q = await as(U.advB, `select id from public.call_queue() where id = $1`, [id]);
+    assert.equal(q.length, 0);
+  });
+
+  test("KPIs are scoped by role", async () => {
+    const [{ dashboard_kpis: a }] = await as(U.advA, `select public.dashboard_kpis()`);
+    const [{ dashboard_kpis: m }] = await as(U.manager, `select public.dashboard_kpis()`);
+    assert.ok(m.calls_logged_today >= a.calls_logged_today);
+    assert.ok(a.calls_logged_today >= 2);
+  });
+});
+
+describe("undo and delete", () => {
+  test("only Admin deletes leads", async () => {
+    const [{ id }] = await sys(`insert into public.leads (full_name, phone_e164, imported_by) values ('Delete Me', $1, $2) returning id`, [phone(80), U.leadgen]);
+    assert.equal((await as(U.manager, `delete from public.leads where id = $1 returning id`, [id])).length, 0);
+    assert.equal((await as(U.admin, `delete from public.leads where id = $1 returning id`, [id])).length, 1);
+    const audit = await sys(`select action from public.audit_log where entity_id = $1`, [id]);
+    assert.ok(audit.some((a) => a.action === "lead.delete"));
+  });
+
+  test("undo removes only leads without calls, within 24 hours", async () => {
+    await assert.rejects(as(U.advA, `select public.undo_import($1)`, [batchId]), /cannot undo/);
+    const [{ undo_import: removed }] = await as(U.leadgen, `select public.undo_import($1)`, [batchId]);
+    assert.equal(removed, 2, "of 3 leads, only leadA has calls");
+    const left = await sys(`select id from public.leads where batch_id = $1`, [batchId]);
+    assert.ok(left.some((l) => l.id === leadA), "the lead with calls stays");
+    await assert.rejects(as(U.leadgen, `select public.undo_import($1)`, [batchId]), /already undone/);
+  });
+
+  test("imports older than 24 hours cannot be undone", async () => {
+    const [{ id }] = await sys(
+      `insert into public.import_batches (file_name, list_name, imported_by, imported_at, status) values ('old.csv', 'old', $1, now() - interval '25 hours', 'completed') returning id`,
+      [U.manager]);
+    await assert.rejects(as(U.manager, `select public.undo_import($1)`, [id]), /within 24 hours/);
+  });
+
+  test("history and audit cannot be written through the API", async () => {
+    await assert.rejects(as(U.admin, `insert into public.audit_log (action, entity) values ('x', 'y')`), /permission denied/);
+    await assert.rejects(as(U.admin, `delete from public.stage_history`), /permission denied/);
+    assert.equal((await as(U.manager, `select id from public.audit_log`)).length, 0, "audit log is Admin-only");
+  });
+});
