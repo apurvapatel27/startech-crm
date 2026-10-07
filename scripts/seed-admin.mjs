@@ -1,7 +1,8 @@
-// Creates the first Admin from ADMIN_EMAIL and ADMIN_PASSWORD. Safe to run again: an existing
-// account with that email is promoted to an active Admin and its password is reset.
+// Creates the first Admin from ADMIN_EMAIL and ADMIN_PASSWORD. Safe to run again: once that
+// Admin has signed in, reruns leave the account alone. Pass --reset to make it an active Admin
+// again with ADMIN_PASSWORD as a temporary password (the way back in if you are locked out).
 //
-//   node --env-file=.env.local scripts/seed-admin.mjs
+//   node --env-file=.env.local scripts/seed-admin.mjs [--reset]
 //
 // Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY. Optional ADMIN_NAME (default "Admin").
 // The Admin is asked to choose a new password at first sign-in.
@@ -42,6 +43,10 @@ async function findUser() {
 }
 
 const existing = await findUser()
+if (existing?.last_sign_in_at && !process.argv.includes("--reset")) {
+  console.log(`✓ ${email} has already signed in; left as is. Run with --reset to reset its password.`)
+  process.exit(0)
+}
 let userId
 if (existing) {
   const { error } = await supabase.auth.admin.updateUserById(existing.id, {
