@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { homeFor } from "@/lib/roles"
-import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient, createRecoveryClient } from "@/lib/supabase/server"
 
 export type FormState = { error?: string; done?: boolean; email?: string } | undefined
 
@@ -58,9 +58,9 @@ async function siteOrigin() {
 export async function sendReset(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = email.safeParse(form.get("email"))
   if (!parsed.success) return { error: parsed.error.issues[0]!.message }
-  const supabase = await createClient()
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${await siteOrigin()}/auth/confirm?next=/set-password`,
+  // The link lands on /reset-password, which reads the session from the URL fragment.
+  const { error } = await createRecoveryClient().auth.resetPasswordForEmail(parsed.data, {
+    redirectTo: `${await siteOrigin()}/reset-password`,
   })
   if (error?.status === 429) return { error: "Too many reset emails were sent. Wait an hour, or ask your Admin to reset your password." }
   // Same answer whether or not the account exists, so the form can't be used to find accounts.

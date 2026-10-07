@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test"
 // Test users, one per role (plus one the Admin deactivates). Every seeded lead's name starts
 // with "E2E " so teardown can remove exactly what the tests created.
 
-export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me"
+export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me" | "reset_me"
 
 export const USERS: Record<TestRole, { email: string; name: string; role: "admin" | "sales_manager" | "career_advisor" | "lead_gen" }> = {
   admin: { email: "e2e-admin@example.com", name: "E2E Admin", role: "admin" },
@@ -16,6 +16,7 @@ export const USERS: Record<TestRole, { email: string; name: string; role: "admin
   career_advisor_b: { email: "e2e-advisor-b@example.com", name: "E2E Advisor B", role: "career_advisor" },
   lead_gen: { email: "e2e-leadgen@example.com", name: "E2E Lead Gen", role: "lead_gen" },
   deactivate_me: { email: "e2e-deactivate@example.com", name: "E2E Deactivate Me", role: "career_advisor" },
+  reset_me: { email: "e2e-reset@example.com", name: "E2E Reset Me", role: "career_advisor" },
 }
 
 export const LEADS = {
