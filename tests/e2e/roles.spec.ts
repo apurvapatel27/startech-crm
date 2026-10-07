@@ -47,8 +47,8 @@ for (const [role, spec] of Object.entries(ROLES)) {
 
     for (const path of spec.allowed) {
       test(`opens ${path}`, async ({ page }) => {
-        // The page streams after its loading skeleton; wait for the whole document before checking.
-        const res = await page.goto(path, { waitUntil: "load" })
+        // The page streams after its loading skeleton; wait for the whole document (not images) before checking.
+        const res = await page.goto(path, { waitUntil: "domcontentloaded" })
         expect(res?.status()).toBe(200)
         await expect(page.locator("main h1").first()).toBeVisible()
         await expect(page.getByRole("heading", { name: "No access" })).toHaveCount(0)
