@@ -265,6 +265,13 @@ describe("call logging, queue and history", () => {
     assert.ok(m.calls_logged_today >= a.calls_logged_today);
     assert.ok(a.calls_logged_today >= 2);
   });
+
+  test("stage counts are scoped by role", async () => {
+    const total = async (id) => (await as(id, `select sum(leads)::int as n from public.stage_counts()`))[0].n;
+    const [{ n: own }] = await as(U.advA, `select count(*)::int as n from public.leads`);
+    assert.equal(await total(U.advA), own);
+    assert.ok((await total(U.manager)) > own);
+  });
 });
 
 describe("undo and delete", () => {
