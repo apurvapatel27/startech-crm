@@ -1,5 +1,5 @@
 import { KanbanCard, KanbanColumn } from "@/components/patterns/kanban"
-import { leads, SAMPLE_NOW, vendorById } from "@/lib/sample-data"
+import { asRow, leads, SAMPLE_NOW } from "@/app/(app)/styleguide/_components/sample-data"
 import type { StageKey } from "@/lib/stages"
 import { Section } from "../_components/section"
 
@@ -16,9 +16,8 @@ export function KanbanSection() {
               {items.map((lead, i) => (
                 <KanbanCard
                   key={lead.id}
-                  lead={lead}
+                  lead={asRow(lead)}
                   now={SAMPLE_NOW}
-                  vendorName={vendorById(lead.vendorId)?.name}
                   dragging={stage === "interested" && i === 1}
                 />
               ))}

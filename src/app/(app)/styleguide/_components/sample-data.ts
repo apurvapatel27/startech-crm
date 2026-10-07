@@ -1,4 +1,4 @@
-// Sample data used until Supabase is connected. Deterministic, so screenshots are stable.
+// Demo content for the /styleguide page only (Admin-only). The CRM screens read Supabase.
 // Phone numbers use the reserved fictional 555-01xx range; emails use example.com.
 
 import type { StageKey } from "@/lib/stages"
@@ -209,3 +209,19 @@ export const formatPhone = (e164: string) => {
   const d = e164.replace(/\D/g, "").slice(-10)
   return `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 }
+
+/** Shapes a sample lead like a database row, for the shared queue and kanban patterns. */
+export const asRow = (l: Lead) => ({
+  id: l.id,
+  full_name: l.fullName,
+  phone_e164: l.phoneE164,
+  university: l.university,
+  visa_status: l.visaStatus,
+  target_role: l.targetRole,
+  timezone: l.timezone,
+  stage: l.stage,
+  attempts: l.attempts,
+  next_follow_up_at: l.nextFollowUpAt,
+  vendor_name: vendorById(l.vendorId)?.name ?? null,
+  owner_name: userById(l.ownerId)?.name ?? null,
+})

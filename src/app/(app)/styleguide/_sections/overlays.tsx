@@ -39,7 +39,7 @@ import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { formatPhone, leads, vendorById } from "@/lib/sample-data"
+import { formatPhone, leads, vendorById } from "@/app/(app)/styleguide/_components/sample-data"
 import { STAGES, type StageKey } from "@/lib/stages"
 import { Group, Section } from "../_components/section"
 

@@ -1,11 +1,11 @@
 import { CalendarCheckIcon, PhoneIcon, PhoneMissedIcon, VoicemailIcon } from "lucide-react"
 
 import { AvatarStack, InitialsAvatar } from "@/components/patterns/initials-avatar"
-import { QueueRow } from "@/components/patterns/queue-row"
+import { DemoQueue } from "../_components/demo-queue"
 import { Timeline, TimelineItem } from "@/components/patterns/timeline"
 import { Card, CardContent } from "@/components/ui/card"
 import { formatDay, formatClock, formatDuration } from "@/lib/format"
-import { calls, leads, SAMPLE_NOW, userById, users, OUTCOME_LABEL, type CallOutcome } from "@/lib/sample-data"
+import { calls, SAMPLE_NOW, userById, users, OUTCOME_LABEL, type CallOutcome } from "@/app/(app)/styleguide/_components/sample-data"
 import type { Tone } from "@/lib/tones"
 import { Group, Section } from "../_components/section"
 
@@ -20,7 +20,6 @@ const OUTCOME_STYLE: Record<CallOutcome, { tone: Tone; icon: React.ReactNode }> 
 }
 
 export function DataDisplaySection() {
-  const queue = [leads[0]!, leads[1]!, leads[4]!]
   const history = calls.filter((c) => c.leadId === "L-1002").reverse()
 
   return (
@@ -28,11 +27,7 @@ export function DataDisplaySection() {
       <Group label="Call queue rows" note="Rank, local time, due chip, copy + call buttons, quick outcomes" className="block w-full">
         <Card nested>
           <CardContent className="px-2 pt-2 pb-2 first:pt-2 sm:px-3 sm:pt-3 sm:pb-3 sm:first:pt-3">
-            <ul className="flex flex-col gap-1">
-              {queue.map((lead, i) => (
-                <QueueRow key={lead.id} rank={i + 1} lead={lead} now={SAMPLE_NOW} />
-              ))}
-            </ul>
+            <DemoQueue />
           </CardContent>
         </Card>
       </Group>

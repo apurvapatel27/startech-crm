@@ -6,7 +6,7 @@ import { StatCard } from "@/components/patterns/stat-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { leads, vendors } from "@/lib/sample-data"
+import { leads, vendors } from "@/app/(app)/styleguide/_components/sample-data"
 import { cn } from "@/lib/utils"
 import { Group, Section } from "../_components/section"
 

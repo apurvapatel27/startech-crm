@@ -1,0 +1,320 @@
+// Types for the Supabase schema in supabase/migrations, in the shape `supabase gen types`
+// produces. Keep in step with the migrations when columns or functions change.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type AppRole = "admin" | "sales_manager" | "career_advisor" | "lead_gen"
+export type LeadStage =
+  | "new"
+  | "attempting"
+  | "callback"
+  | "interested"
+  | "consultation_booked"
+  | "consultation_done"
+  | "proposal_sent"
+  | "payment_pending"
+  | "enrolled"
+  | "nurture"
+  | "lost"
+  | "invalid"
+export type LeadMarket = "USA" | "Canada"
+export type CallOutcome =
+  | "no_answer"
+  | "voicemail"
+  | "busy"
+  | "call_back"
+  | "interested"
+  | "consultation_booked"
+  | "not_interested"
+  | "wrong_number"
+  | "do_not_call"
+
+type Rel<Name extends string, Column extends string, Target extends string> = {
+  foreignKeyName: Name
+  columns: [Column]
+  isOneToOne: false
+  referencedRelation: Target
+  referencedColumns: ["id"]
+}
+
+type Table<Row, Required extends keyof Row = never, Relationships extends unknown[] = []> = {
+  Row: Row
+  Insert: Partial<Row> & Pick<Row, Required>
+  Update: Partial<Row>
+  Relationships: Relationships
+}
+
+export type ProfileRow = {
+  id: string
+  full_name: string
+  email: string
+  role: AppRole
+  active: boolean
+  must_change_password: boolean
+  zoom_user_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type VendorRow = {
+  id: string
+  name: string
+  cost_per_lead_usd: number
+  contact: string | null
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ImportBatchRow = {
+  id: string
+  vendor_id: string | null
+  file_name: string
+  sheet_name: string | null
+  list_name: string
+  rows_total: number
+  rows_added: number
+  rows_duplicate: number
+  rows_in_file_duplicate: number
+  rows_missing_contact: number
+  rows_removed: number
+  status: "importing" | "completed" | "undone"
+  imported_by: string | null
+  imported_at: string
+  completed_at: string | null
+  undone_at: string | null
+  undone_by: string | null
+}
+
+export type LeadRow = {
+  id: string
+  full_name: string
+  phone_e164: string | null
+  email: string | null
+  linkedin_url: string | null
+  university: string | null
+  grad_date: string | null
+  target_role: string | null
+  visa_status: string | null
+  market: LeadMarket | null
+  timezone: string | null
+  stage: LeadStage
+  owner_id: string | null
+  vendor_id: string | null
+  batch_id: string | null
+  imported_by: string | null
+  attempts: number
+  last_called_at: string | null
+  next_follow_up_at: string | null
+  dnc: boolean
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type CallRow = {
+  id: string
+  lead_id: string
+  user_id: string | null
+  direction: "outbound" | "inbound"
+  started_at: string
+  duration_sec: number | null
+  outcome: CallOutcome
+  note: string | null
+  stage_before: LeadStage | null
+  stage_after: LeadStage | null
+  follow_up_at: string | null
+  zoom_call_id: string | null
+  recording_url: string | null
+  summary: string | null
+  created_at: string
+}
+
+export type StageHistoryRow = {
+  id: number
+  lead_id: string
+  from_stage: LeadStage | null
+  to_stage: LeadStage
+  changed_by: string | null
+  changed_at: string
+  source: string
+}
+
+export type AuditLogRow = {
+  id: number
+  user_id: string | null
+  action: string
+  entity: string
+  entity_id: string | null
+  details: Json
+  created_at: string
+}
+
+export type QueueRow = {
+  id: string
+  full_name: string
+  phone_e164: string | null
+  email: string | null
+  university: string | null
+  visa_status: string | null
+  target_role: string | null
+  market: LeadMarket | null
+  timezone: string | null
+  stage: LeadStage
+  owner_id: string | null
+  owner_name: string | null
+  attempts: number
+  last_called_at: string | null
+  next_follow_up_at: string | null
+  created_at: string
+  bucket: "warm" | "new" | "retry" | "later"
+  rank: number
+}
+
+export type BoardRow = {
+  id: string
+  full_name: string
+  university: string | null
+  target_role: string | null
+  visa_status: string | null
+  timezone: string | null
+  stage: LeadStage
+  owner_id: string | null
+  owner_name: string | null
+  vendor_name: string | null
+  attempts: number
+  next_follow_up_at: string | null
+  updated_at: string
+  stage_total: number
+}
+
+export type Kpis = {
+  calls_due_now: number
+  calls_logged_today: number
+  warm_leads: number
+  enrolled_this_month: number
+  overdue: number
+  unassigned: number
+}
+
+export type TrendRow = { day: string; calls: number; connected: number; leads_added: number; enrolled: number; warm: number }
+
+export type ImportStats = {
+  batches: number
+  rows_total: number
+  rows_added: number
+  rows_duplicate: number
+  rows_missing_contact: number
+}
+
+export type VendorReportRow = {
+  vendor_id: string
+  vendor_name: string
+  cost_per_lead_usd: number
+  leads: number
+  called: number
+  contacted: number
+  interested: number
+  enrolled: number
+  bad_data: number
+  duplicates_skipped: number
+  missing_contact: number
+  spend_usd: number
+  cost_per_enrollment_usd: number | null
+  avg_hours_to_first_call: number | null
+}
+
+export type LogCallResult = {
+  call_id: string
+  stage_before: LeadStage
+  stage: LeadStage
+  attempts: number
+  next_follow_up_at: string | null
+  dnc: boolean
+}
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<ProfileRow, "id" | "full_name" | "email">
+      vendors: Table<VendorRow, "name">
+      import_batches: Table<
+        ImportBatchRow,
+        "file_name" | "list_name",
+        [
+          Rel<"import_batches_vendor_id_fkey", "vendor_id", "vendors">,
+          Rel<"import_batches_imported_by_fkey", "imported_by", "profiles">,
+          Rel<"import_batches_undone_by_fkey", "undone_by", "profiles">,
+        ]
+      >
+      leads: Table<
+        LeadRow,
+        "full_name",
+        [
+          Rel<"leads_owner_id_fkey", "owner_id", "profiles">,
+          Rel<"leads_imported_by_fkey", "imported_by", "profiles">,
+          Rel<"leads_vendor_id_fkey", "vendor_id", "vendors">,
+          Rel<"leads_batch_id_fkey", "batch_id", "import_batches">,
+        ]
+      >
+      calls: Table<
+        CallRow,
+        "lead_id" | "outcome",
+        [Rel<"calls_lead_id_fkey", "lead_id", "leads">, Rel<"calls_user_id_fkey", "user_id", "profiles">]
+      >
+      stage_history: Table<
+        StageHistoryRow,
+        "lead_id" | "to_stage",
+        [Rel<"stage_history_lead_id_fkey", "lead_id", "leads">, Rel<"stage_history_changed_by_fkey", "changed_by", "profiles">]
+      >
+      audit_log: Table<AuditLogRow, "action" | "entity", [Rel<"audit_log_user_id_fkey", "user_id", "profiles">]>
+    }
+    Views: { [_ in never]: never }
+    Functions: {
+      my_role: { Args: never; Returns: AppRole | null }
+      log_call: {
+        Args: {
+          p_lead_id: string
+          p_outcome: CallOutcome
+          p_note?: string | null
+          p_follow_up_at?: string | null
+          p_duration_sec?: number | null
+        }
+        Returns: LogCallResult
+      }
+      change_stage: { Args: { p_lead_ids: string[]; p_stage: LeadStage; p_source?: string }; Returns: number }
+      assign_leads: { Args: { p_lead_ids: string[]; p_owner_id: string | null }; Returns: number }
+      auto_assign: {
+        Args: { p_lead_ids?: string[] | null }
+        Returns: { owner_id: string; full_name: string; assigned: number }[]
+      }
+      call_queue: { Args: { p_owner_id?: string | null }; Returns: QueueRow[] }
+      dashboard_kpis: { Args: { p_owner_id?: string | null }; Returns: Kpis }
+      dashboard_trends: { Args: { p_days?: number; p_owner_id?: string | null }; Returns: TrendRow[] }
+      import_stats: { Args: { p_days?: number }; Returns: ImportStats }
+      pipeline_board: { Args: { p_owner_id?: string | null; p_per_stage?: number }; Returns: BoardRow[] }
+      find_existing_contacts: {
+        Args: { p_phones: string[]; p_emails: string[]; p_linkedins: string[] }
+        Returns: { kind: "phone" | "email" | "linkedin"; value: string }[]
+      }
+      import_leads: { Args: { p_batch_id: string; p_rows: Json }; Returns: number }
+      undo_import: { Args: { p_batch_id: string }; Returns: number }
+      log_export: { Args: { p_rows: number; p_filters: Json }; Returns: undefined }
+      report_calls_by_day: {
+        Args: { p_days?: number }
+        Returns: { day: string; user_id: string; full_name: string; calls: number; connected: number }[]
+      }
+      report_funnel: { Args: never; Returns: { stage: LeadStage; leads: number }[] }
+      report_outcomes: { Args: { p_days?: number }; Returns: { outcome: CallOutcome; calls: number }[] }
+      report_vendors: { Args: never; Returns: VendorReportRow[] }
+    }
+    Enums: {
+      app_role: AppRole
+      lead_stage: LeadStage
+      lead_market: LeadMarket
+      call_outcome: CallOutcome
+    }
+    CompositeTypes: { [_ in never]: never }
+  }
+}

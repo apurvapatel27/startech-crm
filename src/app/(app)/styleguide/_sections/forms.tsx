@@ -15,7 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { SAMPLE_NOW } from "@/lib/sample-data"
+import { SAMPLE_NOW } from "@/app/(app)/styleguide/_components/sample-data"
 import { ACTIVE_STAGES, EXIT_STAGES } from "@/lib/stages"
 import { Group, Section } from "../_components/section"
 
