@@ -1,0 +1,73 @@
+import { readFileSync } from "node:fs"
+import path from "node:path"
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import type { Page } from "@playwright/test"
+
+// Test users, one per role (plus one the Admin deactivates). Every seeded lead's name starts
+// with "E2E " so teardown can remove exactly what the tests created.
+
+export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me"
+
+export const USERS: Record<TestRole, { email: string; name: string; role: "admin" | "sales_manager" | "career_advisor" | "lead_gen" }> = {
+  admin: { email: "e2e-admin@example.com", name: "E2E Admin", role: "admin" },
+  sales_manager: { email: "e2e-manager@example.com", name: "E2E Manager", role: "sales_manager" },
+  career_advisor: { email: "e2e-advisor-a@example.com", name: "E2E Advisor A", role: "career_advisor" },
+  career_advisor_b: { email: "e2e-advisor-b@example.com", name: "E2E Advisor B", role: "career_advisor" },
+  lead_gen: { email: "e2e-leadgen@example.com", name: "E2E Lead Gen", role: "lead_gen" },
+  deactivate_me: { email: "e2e-deactivate@example.com", name: "E2E Deactivate Me", role: "career_advisor" },
+}
+
+export const LEADS = {
+  alpha: { full_name: "E2E Lead Alpha", phone_e164: "+16175550111", owner: "career_advisor" as TestRole },
+  bravo: { full_name: "E2E Lead Bravo", phone_e164: "+16175550122", owner: "career_advisor_b" as TestRole },
+  charlie: { full_name: "E2E Lead Charlie", email: "charlie@e2e.example.com", owner: "career_advisor" as TestRole, importedBy: "lead_gen" as TestRole },
+}
+
+export type SeedState = {
+  password: string
+  users: Record<TestRole, string>
+  leads: Record<keyof typeof LEADS, string>
+}
+
+export const STATE_FILE = path.join(__dirname, ".state.json")
+export const authFile = (role: TestRole) => path.join(__dirname, ".auth", `${role}.json`)
+
+export const state = (): SeedState => JSON.parse(readFileSync(STATE_FILE, "utf8"))
+
+function need(name: string) {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set (put it in .env.e2e or .env.local).`)
+  return value
+}
+
+export const adminClient = () =>
+  createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_SECRET_KEY"), { auth: { persistSession: false, autoRefreshToken: false } })
+
+/** A browser-equivalent API client (publishable key) signed in as a test user. */
+export async function apiAs(role: TestRole): Promise<SupabaseClient> {
+  const client = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { error } = await client.auth.signInWithPassword({ email: USERS[role].email, password: state().password })
+  if (error) throw error
+  return client
+}
+
+export async function signIn(page: Page, email: string, password: string) {
+  await page.goto("/login")
+  await page.locator("#email").fill(email)
+  await page.locator("#password").fill(password)
+  await page.getByRole("button", { name: /^sign in$/i }).click()
+}
+
+/** Removes everything the tests created. Safe to run when nothing exists. */
+export async function cleanUp(admin: SupabaseClient) {
+  const emails = Object.values(USERS).map((u) => u.email)
+  const { data: profiles } = await admin.from("profiles").select("id").in("email", emails)
+  const ids = (profiles ?? []).map((p) => p.id)
+  await admin.from("leads").delete().like("full_name", "E2E %")
+  if (ids.length) await admin.from("import_batches").delete().in("imported_by", ids)
+  await admin.from("vendors").delete().like("name", "E2E %")
+  for (const id of ids) await admin.auth.admin.deleteUser(id)
+}

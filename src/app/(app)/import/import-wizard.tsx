@@ -68,7 +68,9 @@ export function ImportWizard({ vendors: initialVendors }: { vendors: Vendor[] })
   const onWorker = React.useRef<(msg: WorkerOut) => void>(() => {})
 
   React.useEffect(() => {
-    const w = new Worker(new URL("./parse.worker.ts", import.meta.url), { type: "module" })
+    // Bundled by webpack (package.json builds with --webpack): Turbopack in this Next version
+    // copies the worker file as a raw static asset instead of compiling it.
+    const w = new Worker(new URL("./parse.worker.ts", import.meta.url))
     w.onmessage = (e: MessageEvent<WorkerOut>) => onWorker.current(e.data)
     w.onerror = () => onWorker.current({ type: "error", message: "The file reader stopped. Reload the page and try again." })
     worker.current = w

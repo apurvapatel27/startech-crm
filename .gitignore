@@ -48,3 +48,9 @@ next-env.d.ts
 .env.deploy
 /data/
 !.env.example
+
+# Playwright
+tests/e2e/.state.json
+tests/e2e/.auth/
+tests/e2e/.report/
+tests/e2e/.results/
