@@ -47,11 +47,12 @@ for (const [role, spec] of Object.entries(ROLES)) {
 
     for (const path of spec.allowed) {
       test(`opens ${path}`, async ({ page }) => {
-        const res = await page.goto(path)
+        // The page streams after its loading skeleton; wait for the whole document before checking.
+        const res = await page.goto(path, { waitUntil: "load" })
         expect(res?.status()).toBe(200)
-        await expect(page.locator("h1").first()).toBeVisible()
+        await expect(page.locator("main h1").first()).toBeVisible()
         await expect(page.getByRole("heading", { name: "No access" })).toHaveCount(0)
-        await expect(page.getByText("Couldn't load")).toHaveCount(0)
+        await expect(page.getByText(/couldn.t load/i)).toHaveCount(0)
       })
     }
 

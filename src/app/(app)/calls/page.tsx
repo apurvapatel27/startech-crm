@@ -49,21 +49,14 @@ export default async function CallsPage({ searchParams }: PageProps<"/calls">) {
 
   return (
     <>
-      <PageHeader
-        title="Today's calls"
-        breadcrumbs={[{ label: "Calling" }, { label: "Today's calls" }]}
-        stats={[
-          { label: "Calls today", value: String(k.calls_logged_today), tone: "primary", data: series("calls") },
-          { label: "Enrolled this month", value: String(k.enrolled_this_month), tone: "success", data: series("enrolled") },
-        ]}
-      />
+      <PageHeader title="Today's calls" breadcrumbs={[{ label: "Calling" }, { label: "Today's calls" }]} />
 
       <KpiStrip
         className="mb-6"
         items={[
           { label: "Calls due now", value: String(k.calls_due_now), tone: "primary", data: series("calls"), hint: "in the queue" },
           { label: "Calls logged today", value: String(k.calls_logged_today), tone: "secondary", data: series("calls") },
-          { label: "Warm leads", value: String(k.warm_leads), tone: "warning", data: series("warm"), hint: "call back + interested + booked" },
+          { label: "Warm leads", value: String(k.warm_leads), tone: "warning", data: series("warm"), hint: "call back to booked" },
           { label: "Enrolled this month", value: String(k.enrolled_this_month), tone: "success", data: series("enrolled") },
         ]}
       />

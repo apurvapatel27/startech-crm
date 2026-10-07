@@ -4,13 +4,14 @@ import { BarChart3Icon, StoreIcon } from "lucide-react"
 import { CountList, TrendChart } from "@/components/charts/crm-charts"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { ErrorCard } from "@/components/patterns/error-card"
-import { RANGES, RangeFilter } from "@/components/patterns/range-filter"
+import { RangeFilter } from "@/components/patterns/range-filter"
 import { StatCard } from "@/components/patterns/stat-card"
 import { PageHeader } from "@/components/shell/page-header"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { AppRole, VendorReportRow } from "@/lib/database.types"
 import { formatDay, formatUsd } from "@/lib/format"
+import { RANGES } from "@/lib/ranges"
 import { OUTCOME_LABEL } from "@/lib/outcomes"
 import { allowed } from "@/lib/roles"
 import { requireArea } from "@/lib/session"
@@ -100,7 +101,7 @@ function ActivityReport({ rows, funnel, outcomes, own, now }: Awaited<ReturnType
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Calls logged" value={totalCalls.toLocaleString()} tone="primary" />
         <StatCard title="Reached" value={reached.toLocaleString()} tone="secondary" percent={totalCalls ? Math.round((reached / totalCalls) * 100) : 0} caption="of calls" />
         <StatCard title="Got to Interested" value={interested.toLocaleString()} tone="info" percent={started ? Math.round((interested / started) * 100) : 0} caption="of all leads" />
@@ -212,7 +213,7 @@ function QualityReport({ vendors, stats, days, role }: Awaited<ReturnType<typeof
   const pct = (n: number) => (total ? Math.round((Number(n) / total) * 100) : 0)
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title={role === "lead_gen" ? "Your rows imported" : "Rows imported"} value={total.toLocaleString()} tone="primary" caption={`${Number(s.batches)} files, last ${days} days`} />
         <StatCard title="Added as leads" value={Number(s.rows_added).toLocaleString()} tone="success" percent={pct(s.rows_added)} />
         <StatCard title="Duplicates" value={Number(s.rows_duplicate).toLocaleString()} tone="warning" percent={pct(s.rows_duplicate)} />

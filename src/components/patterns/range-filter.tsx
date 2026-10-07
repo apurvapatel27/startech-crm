@@ -4,8 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTransition } from "react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
-export const RANGES = [7, 14, 30, 90] as const
+import { RANGES } from "@/lib/ranges"
 
 /** Date-range picker that writes ?days= and reloads the page data. */
 export function RangeFilter({ value }: { value: number }) {

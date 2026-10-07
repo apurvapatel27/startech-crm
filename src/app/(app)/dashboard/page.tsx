@@ -295,7 +295,7 @@ async function loadImports() {
   const supabase = await createClient()
   const now = new Date()
   // RLS limits every one of these to the specialist's own imports.
-  const [stats, trends, stages, batches] = await Promise.all([
+  const [stats, trends, stages, batches, daily] = await Promise.all([
     supabase.rpc("import_stats", { p_days: 30 }),
     supabase.rpc("dashboard_trends", { p_days: 14 }),
     supabase.rpc("stage_counts", {}),
@@ -304,8 +304,12 @@ async function loadImports() {
       .select("id, list_name, file_name, rows_total, rows_added, rows_duplicate, rows_in_file_duplicate, rows_missing_contact, imported_at, status, vendor:vendors!import_batches_vendor_id_fkey(name)")
       .order("imported_at", { ascending: false })
       .limit(6),
+    supabase
+      .from("import_batches")
+      .select("imported_at, rows_added, rows_duplicate, rows_in_file_duplicate, rows_missing_contact")
+      .gte("imported_at", new Date(now.getTime() - 15 * 86_400_000).toISOString()),
   ])
-  return { stats, trends, stages, batches, now }
+  return { stats, trends, stages, batches, daily, now }
 }
 
 type RecentBatch = {
@@ -323,7 +327,7 @@ type RecentBatch = {
 }
 
 async function ImportDashboard({ session }: { session: Session }) {
-  const { stats, trends, stages, batches, now } = await loadImports()
+  const { stats, trends, stages, batches, daily, now } = await loadImports()
   const header = (
     <PageHeader
       title="Dashboard"
@@ -350,6 +354,10 @@ async function ImportDashboard({ session }: { session: Session }) {
   const s = stats.data
   const t = (trends.data ?? []) as TrendRow[]
   const added = t.map((d) => Number(d.leads_added))
+  // Per-day sparklines for the batch counts, bucketed by Eastern day like dashboard_trends.
+  const easternDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+  const perDay = (pick: (b: NonNullable<typeof daily.data>[number]) => number) =>
+    t.map((d) => (daily.data ?? []).filter((b) => easternDay.format(new Date(b.imported_at)) === d.day).reduce((sum, b) => sum + pick(b), 0))
   const quality = s.rows_total ? Math.round((s.rows_added / s.rows_total) * 100) : 0
   const recent = (batches.data ?? []) as unknown as RecentBatch[]
   const stageCounts = (stages.data ?? []).filter((r) => Number(r.leads) > 0)
@@ -364,10 +372,10 @@ async function ImportDashboard({ session }: { session: Session }) {
       <KpiStrip
         className="mb-6"
         items={[
-          { label: "Files imported", value: Number(s.batches).toLocaleString(), tone: "primary", data: added },
+          { label: "Files imported", value: Number(s.batches).toLocaleString(), tone: "primary", data: perDay(() => 1) },
           { label: "Leads added", value: Number(s.rows_added).toLocaleString(), tone: "success", data: added, hint: `${quality}% of rows` },
-          { label: "Duplicates skipped", value: Number(s.rows_duplicate).toLocaleString(), tone: "warning", data: added },
-          { label: "Missing contact", value: Number(s.rows_missing_contact).toLocaleString(), tone: "destructive", data: added },
+          { label: "Duplicates skipped", value: Number(s.rows_duplicate).toLocaleString(), tone: "warning", data: perDay((b) => b.rows_duplicate + b.rows_in_file_duplicate) },
+          { label: "Missing contact", value: Number(s.rows_missing_contact).toLocaleString(), tone: "destructive", data: perDay((b) => b.rows_missing_contact) },
         ]}
       />
 
