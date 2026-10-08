@@ -21,7 +21,7 @@ import { toast } from "sonner"
 import { CopyButton } from "@/components/patterns/copy-button"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { Field } from "@/components/patterns/field"
-import { InitialsAvatar } from "@/components/patterns/initials-avatar"
+import { InitialsAvatar, Person } from "@/components/patterns/initials-avatar"
 import { ViewLinkedInButton } from "@/components/patterns/linkedin"
 import { StageBadge, StageDot } from "@/components/patterns/stage-badge"
 import { Timeline, TimelineItem } from "@/components/patterns/timeline"
@@ -101,7 +101,13 @@ export function LeadPanel({ bundle, role, userId, callers, onChanged, onDeleted,
               </Badge>
             )}
             <span className="text-xs text-muted-foreground">
-              {lead.owner?.full_name ? `Advisor: ${lead.owner.full_name}` : "Unassigned"}
+              {lead.owner ? (
+                <span className="inline-flex items-center gap-1.5">
+                  Advisor: <Person name={lead.owner.full_name} avatarPath={lead.owner.avatar_path} />
+                </span>
+              ) : (
+                "Unassigned"
+              )}
             </span>
           </div>
         </div>
@@ -475,8 +481,8 @@ function EditLead({ bundle, onDone }: { bundle: LeadBundle; onDone: (changed: bo
 }
 
 type Event =
-  | { kind: "call"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: string; note?: string }
-  | { kind: "stage"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: string }
+  | { kind: "call"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: React.ReactNode; note?: string }
+  | { kind: "stage"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: React.ReactNode }
 
 const SOURCE_LABEL: Record<string, string> = {
   import: "imported",
@@ -485,6 +491,18 @@ const SOURCE_LABEL: Record<string, string> = {
   bulk: "bulk change",
   assign: "assignment",
   edit: "edited",
+}
+
+/** Joins the non-empty parts with middle dots. */
+function dots(parts: React.ReactNode[]) {
+  return parts
+    .filter(Boolean)
+    .map((p, i) => (
+      <React.Fragment key={i}>
+        {i > 0 && " · "}
+        {p}
+      </React.Fragment>
+    ))
 }
 
 function History({ bundle, now }: { bundle: LeadBundle; now: Date }) {
@@ -496,14 +514,12 @@ function History({ bundle, now }: { bundle: LeadBundle; now: Date }) {
       tone: OUTCOME_TONE[c.outcome],
       icon: OUTCOME_ICON[c.outcome] ?? <PhoneIcon />,
       title: OUTCOME_LABEL[c.outcome],
-      meta: [
+      meta: dots([
         `${formatDay(c.started_at, now)}, ${formatClock(c.started_at)} ET`,
-        c.user?.full_name,
+        c.user && <Person name={c.user.full_name} avatarPath={c.user.avatar_path} />,
         c.duration_sec ? formatDuration(c.duration_sec) : null,
         c.stage_after && c.stage_before !== c.stage_after ? `→ ${stageLabel(c.stage_after)}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      ]),
       note: c.note ?? undefined,
     })),
     // Stage changes caused by a call are already shown on the call.
@@ -516,9 +532,11 @@ function History({ bundle, now }: { bundle: LeadBundle; now: Date }) {
         tone: "neutral",
         icon: <ArrowRightLeftIcon />,
         title: h.from_stage ? `${stageLabel(h.from_stage)} → ${stageLabel(h.to_stage)}` : `Added as ${stageLabel(h.to_stage)}`,
-        meta: [`${formatDay(h.changed_at, now)}, ${formatClock(h.changed_at)} ET`, h.user?.full_name, SOURCE_LABEL[h.source] ?? h.source]
-          .filter(Boolean)
-          .join(" · "),
+        meta: dots([
+          `${formatDay(h.changed_at, now)}, ${formatClock(h.changed_at)} ET`,
+          h.user && <Person name={h.user.full_name} avatarPath={h.user.avatar_path} />,
+          SOURCE_LABEL[h.source] ?? h.source,
+        ]),
       })),
   ].sort((a, b) => b.at.localeCompare(a.at))
 

@@ -161,7 +161,7 @@ function ProfileChip() {
   const user = useUser()
   return (
     <>
-      <InitialsAvatar name={user.name} size="sm" className="ring-2 ring-topbar-foreground/70" />
+      <InitialsAvatar name={user.name} src={user.avatarUrl} size="sm" className="ring-2 ring-topbar-foreground/70" />
       <span className="hidden max-w-44 text-left leading-tight md:block" data-testid="topbar-user">
         <span className="block truncate text-sm font-medium">{user.name}</span>
         <span className="block truncate text-2xs font-normal text-topbar-foreground/80">{ROLE_LABEL[user.role]}</span>

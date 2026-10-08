@@ -19,7 +19,7 @@ test.describe("Removing users", () => {
     await page.goto("/settings/users")
     const row = page.getByTestId("users-table").locator(`tr[data-user="${USERS.admin.email}"]`)
     await row.getByRole("button", { name: `Actions for ${USERS.admin.name}` }).click()
-    await expect(page.getByRole("menuitem", { name: "Edit name and role" })).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Edit details" })).toBeVisible()
     await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0)
     await expect(page.getByRole("menuitem", { name: "Deactivate" })).toHaveCount(0)
   })
@@ -72,6 +72,42 @@ test.describe("Removing users", () => {
     const p = await other.newPage()
     await signIn(p, target.email, state().password, "career_advisor")
     await expect(p.getByText(/wrong email or password/i)).toBeVisible()
+    await other.close()
+  })
+
+  test("an Admin changes someone's sign-in email, and it's logged", async ({ page, browser }) => {
+    const target = USERS.rename_me
+    const newEmail = "e2e-renamed@example.com"
+    await page.goto("/settings/users")
+    const row = page.getByTestId("users-table").locator(`tr[data-user="${target.email}"]`)
+    await row.getByRole("button", { name: `Actions for ${target.name}` }).click()
+    await page.getByRole("menuitem", { name: "Edit details" }).click()
+    await page.getByLabel("Email").fill("E2E-Renamed@Example.com")
+    await expect(page.getByText("They'll sign in with the new email from now on.")).toBeVisible()
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByTestId("users-table").locator(`tr[data-user="${newEmail}"]`)).toBeVisible()
+
+    // Someone else's email can't be taken.
+    const renamed = page.getByTestId("users-table").locator(`tr[data-user="${newEmail}"]`)
+    await renamed.getByRole("button", { name: `Actions for ${target.name}` }).click()
+    await page.getByRole("menuitem", { name: "Edit details" }).click()
+    await page.getByLabel("Email").fill(USERS.career_advisor.email)
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("Someone already has an account with this email.")).toBeVisible()
+    await page.keyboard.press("Escape")
+
+    await page.goto("/settings/activity?type=user")
+    await expect(
+      page.getByTestId("activity-table").locator(`tr[data-action="user.update"][data-entity-id="${state().users.rename_me}"]`).first(),
+    ).toContainText(`Changed ${target.email}'s email to ${newEmail}`)
+
+    // They sign in with the new email; the old one no longer works.
+    const other = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    const p = await other.newPage()
+    await signIn(p, target.email, state().password, "lead_gen")
+    await expect(p.getByText(/wrong email or password/i)).toBeVisible()
+    await signIn(p, newEmail, state().password, "lead_gen")
+    await p.waitForURL((url) => !url.pathname.startsWith("/login"))
     await other.close()
   })
 

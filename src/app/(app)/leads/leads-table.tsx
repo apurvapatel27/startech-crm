@@ -20,7 +20,7 @@ import { toast } from "sonner"
 
 import { useOpenLead } from "@/components/leads/lead-drawer"
 import { EmptyState } from "@/components/patterns/empty-state"
-import { InitialsAvatar } from "@/components/patterns/initials-avatar"
+import { InitialsAvatar, Person } from "@/components/patterns/initials-avatar"
 import { LinkedInIcon, LinkedInLink } from "@/components/patterns/linkedin"
 import { StageBadge, StageDot } from "@/components/patterns/stage-badge"
 import { useUser } from "@/components/shell/user-context"
@@ -71,7 +71,7 @@ export type LeadListRow = Pick<
   | "last_called_at"
   | "dnc"
   | "created_at"
-> & { owner: { full_name: string } | null; vendor: { name: string } | null }
+> & { owner: { full_name: string; avatar_path: string | null } | null; vendor: { name: string } | null }
 
 type LeadsTableProps = {
   rows: LeadListRow[]
@@ -362,7 +362,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        {lead.owner?.full_name ?? <span className="text-muted-foreground">Unassigned</span>}
+                        {lead.owner ? <Person name={lead.owner.full_name} avatarPath={lead.owner.avatar_path} /> : <span className="text-muted-foreground">Unassigned</span>}
                       </TableCell>
                       <TableCell>
                         <FollowUp lead={lead} now={now} />

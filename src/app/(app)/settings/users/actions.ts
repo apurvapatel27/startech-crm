@@ -20,9 +20,11 @@ const password = z
   .regex(/[0-9]/, "Include at least one number.")
 const uuid = z.string().uuid()
 
+const email = z.string().trim().toLowerCase().email("Enter a valid email.")
+
 const createInput = z.object({
   full_name: z.string().trim().min(1, "Enter their name.").max(120),
-  email: z.string().trim().toLowerCase().email("Enter a valid email."),
+  email,
   role,
   password,
 })
@@ -61,7 +63,7 @@ export async function createUser(input: z.input<typeof createInput>): Promise<Re
   })
 }
 
-const updateInput = z.object({ id: uuid, full_name: z.string().trim().min(1, "Enter their name.").max(120), role })
+const updateInput = z.object({ id: uuid, full_name: z.string().trim().min(1, "Enter their name.").max(120), role, email })
 
 export async function updateUser(input: z.input<typeof updateInput>): Promise<Result<null>> {
   return run(async () => {
@@ -69,7 +71,26 @@ export async function updateUser(input: z.input<typeof updateInput>): Promise<Re
     const session = await requireAction("users")
     const supabase = await createClient()
     if (v.id === session.userId && v.role !== "admin") throw new ActionError("You can't remove your own Admin role. Ask another Admin.")
-    must(await supabase.from("profiles").update({ full_name: v.full_name, role: v.role }).eq("id", v.id).select("id").single())
+    const { data: before } = await supabase.from("profiles").select("email").eq("id", v.id).single()
+    if (!before) throw new ActionError("That user no longer exists.")
+
+    // Sign-in email lives in Supabase Auth: change it there first (confirmed, no email round
+    // trip), then mirror it on the profile. Undo the Auth change if the profile update fails.
+    const admin = createAdminClient()
+    const emailChanged = v.email !== before.email
+    if (emailChanged) {
+      // Auth answers a taken email with a bare 500, so check first.
+      const { data: taken } = await admin.from("profiles").select("id").eq("email", v.email).is("deleted_at", null).neq("id", v.id).limit(1)
+      if (taken?.length) throw new ActionError("Someone already has an account with this email.")
+      const { error } = await admin.auth.admin.updateUserById(v.id, { email: v.email, email_confirm: true })
+      if (error) {
+        if (/already|registered|exists/i.test(error.message)) throw new ActionError("Someone already has an account with this email.")
+        throw new ActionError("Couldn't change the email. Try again.")
+      }
+    }
+    const res = await supabase.from("profiles").update({ full_name: v.full_name, role: v.role, email: v.email }).eq("id", v.id).select("id").single()
+    if (res.error && emailChanged) await admin.auth.admin.updateUserById(v.id, { email: before.email, email_confirm: true })
+    must(res)
     refresh()
     return null
   })

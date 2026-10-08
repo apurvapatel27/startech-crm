@@ -90,8 +90,8 @@ describe("profiles and anonymous access", () => {
   });
 
   test("only Admin can change roles", async () => {
-    const rows = await as(U.manager, `update public.profiles set role = 'admin' where id = $1 returning id`, [U.manager]);
-    assert.equal(rows.length, 0);
+    await assert.rejects(as(U.manager, `update public.profiles set role = 'admin' where id = $1`, [U.manager]), /only change your name/);
+    assert.equal((await as(U.manager, `update public.profiles set role = 'admin' where id = $1 returning id`, [U.advA])).length, 0);
     const ok = await as(U.admin, `update public.profiles set full_name = full_name where id = $1 returning id`, [U.advA]);
     assert.equal(ok.length, 1);
   });
@@ -394,5 +394,47 @@ describe("removing users", () => {
     await assert.rejects(as(U.admin2, `select public.remove_user($1, null)`, [U.admin2]), /your own account/);
     await assert.rejects(as(U.admin2, `update public.profiles set role = 'sales_manager' where id = $1`, [U.admin2]), /at least one active Admin/);
     await assert.rejects(sys(`update public.profiles set active = false where id = $1`, [U.admin2]), /at least one active Admin/);
+  });
+});
+
+describe("my profile", () => {
+  test("anyone can change their own name, phone and pictures", async () => {
+    const rows = await as(
+      U.advA,
+      `update public.profiles set full_name = 'Advisor A Renamed', phone = '+14165550100', avatar_path = id::text || '/avatar-1.webp' where id = $1 returning id`,
+      [U.advA],
+    );
+    assert.equal(rows.length, 1);
+  });
+
+  test("but not someone else's, and not their role, email or status", async () => {
+    assert.equal((await as(U.advA, `update public.profiles set full_name = 'x' where id = $1 returning id`, [U.advB])).length, 0);
+    await assert.rejects(as(U.advA, `update public.profiles set role = 'admin' where id = $1`, [U.advA]), /only change your name/);
+    await assert.rejects(as(U.advA, `update public.profiles set email = 'new@x.com' where id = $1`, [U.advA]), /only change your name/);
+    await assert.rejects(as(U.advA, `update public.profiles set must_change_password = true where id = $1`, [U.advA]), /only change your name/);
+    // Pictures must be in their own folder; phone numbers must be E.164.
+    await assert.rejects(as(U.advA, `update public.profiles set avatar_path = $2 || '/a.webp' where id = $1`, [U.advA, U.advB]), /avatar_path_own_folder/);
+    await assert.rejects(as(U.advA, `update public.profiles set phone = '555-0100' where id = $1`, [U.advA]), /phone_e164/);
+  });
+
+  test("deactivated users can't edit their profile", async () => {
+    assert.equal((await as(U.gone, `update public.profiles set full_name = 'x' where id = $1 returning id`, [U.gone])).length, 0);
+  });
+
+  test("storage: only your own folder in profile-images", async () => {
+    await as(U.advA, `insert into storage.objects (bucket_id, name, owner) values ('profile-images', $1 || '/avatar-1.webp', $1::uuid)`, [U.advA]);
+    await assert.rejects(
+      as(U.advA, `insert into storage.objects (bucket_id, name, owner) values ('profile-images', $1 || '/avatar-1.webp', $2::uuid)`, [U.advB, U.advA]),
+      /row-level security/,
+    );
+    await assert.rejects(
+      as(U.gone, `insert into storage.objects (bucket_id, name, owner) values ('profile-images', $1 || '/a.webp', $1::uuid)`, [U.gone]),
+      /row-level security/,
+    );
+    assert.equal((await as(U.advB, `delete from storage.objects where name like $1 || '/%' returning id`, [U.advA])).length, 0);
+    assert.equal((await as(U.advA, `delete from storage.objects where name like $1 || '/%' returning id`, [U.advA])).length, 1);
+    const [bucket] = await sys(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'profile-images'`);
+    assert.equal(bucket.file_size_limit, "5242880");
+    assert.deepEqual(bucket.allowed_mime_types, ["image/jpeg", "image/png", "image/webp"]);
   });
 });

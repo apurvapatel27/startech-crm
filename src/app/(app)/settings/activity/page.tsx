@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { AuditLogRow, Json } from "@/lib/database.types"
 import { formatClock, formatDay } from "@/lib/format"
+import { profileImageUrl } from "@/lib/profile-images"
 import { ROLE_LABEL, isRole } from "@/lib/roles"
 import { requireArea } from "@/lib/session"
 import { createClient } from "@/lib/supabase/server"
@@ -32,7 +33,7 @@ const KINDS = [
 type Kind = (typeof KINDS)[number]["key"]
 
 type Entry = Pick<AuditLogRow, "id" | "action" | "entity" | "entity_id" | "details" | "created_at"> & {
-  user: { full_name: string } | null
+  user: { full_name: string; avatar_path: string | null } | null
 }
 
 const CATEGORY: Record<string, { label: string; tone: "primary" | "secondary" | "success" | "warning" | "info" | "neutral" }> = {
@@ -69,9 +70,11 @@ function describe(e: Entry) {
       const email = text(d, "email") ?? "a user"
       const [fromRole, toRole] = pair(d, "role")
       const [fromName, toName] = pair(d, "full_name")
+      const [fromEmail, toEmail] = pair(d, "emails")
       const parts: string[] = []
       if (toRole && fromRole !== toRole) parts.push(`role to ${isRole(toRole) ? ROLE_LABEL[toRole] : toRole}`)
       if (toName && fromName !== toName) parts.push(`name to ${toName}`)
+      if (toEmail && fromEmail !== toEmail) return `Changed ${fromEmail}'s email to ${toEmail}${parts.length ? ` and ${parts.join(" and ")}` : ""}`
       return parts.length ? `Set ${email}'s ${parts.join(" and ")}` : `Changed ${email}`
     }
     case "user.deactivate":
@@ -115,7 +118,7 @@ async function load(kind: Kind, page: number) {
   const supabase = await createClient()
   let q = supabase
     .from("audit_log")
-    .select("id, action, entity, entity_id, details, created_at, user:profiles!audit_log_user_id_fkey(full_name:display_name)", { count: "exact" })
+    .select("id, action, entity, entity_id, details, created_at, user:profiles!audit_log_user_id_fkey(full_name:display_name, avatar_path)", { count: "exact" })
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range((page - 1) * PAGE, page * PAGE - 1)
@@ -183,7 +186,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/setting
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <InitialsAvatar name={who(e)} size="sm" />
+                          <InitialsAvatar name={who(e)} src={profileImageUrl(e.user?.avatar_path)} size="sm" />
                           <span className="truncate">{who(e)}</span>
                         </div>
                       </TableCell>
@@ -203,7 +206,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/setting
             <ul className="flex flex-col divide-y md:hidden">
               {entries.map((e) => (
                 <li key={e.id} className="flex items-start gap-3 px-4 py-3" data-action={e.action}>
-                  <InitialsAvatar name={who(e)} size="sm" />
+                  <InitialsAvatar name={who(e)} src={profileImageUrl(e.user?.avatar_path)} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-foreground">{describe(e)}</p>
                     <p className="text-xs text-muted-foreground">

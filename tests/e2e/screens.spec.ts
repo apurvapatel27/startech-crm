@@ -19,6 +19,39 @@ const SCREENS: { name: string; role: TestRole; path: () => string; prepare?: (pa
     },
   },
   { name: "activity", role: "admin", path: () => "/settings/activity" },
+  {
+    name: "users-edit",
+    role: "admin",
+    path: () => "/settings/users",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: `Actions for ${USERS.reset_me.name}` }).first().click()
+      await page.getByRole("menuitem", { name: "Edit details" }).click()
+      await page.getByLabel("Email").waitFor()
+    },
+  },
+  { name: "profile", role: "profile_me", path: () => "/profile" },
+  {
+    name: "profile-crop",
+    role: "profile_me",
+    path: () => "/profile",
+    prepare: async (page) => {
+      const dataUrl = await page.evaluate(() => {
+        const c = document.createElement("canvas")
+        c.width = 900
+        c.height = 600
+        const x = c.getContext("2d")!
+        x.fillStyle = "#1d6f6a"
+        x.fillRect(0, 0, 900, 600)
+        x.fillStyle = "#e8604c"
+        x.beginPath()
+        x.arc(450, 300, 180, 0, Math.PI * 2)
+        x.fill()
+        return c.toDataURL("image/png")
+      })
+      await page.getByTestId("avatar-file").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1]!, "base64") })
+      await page.getByTestId("picture-cropper").waitFor()
+    },
+  },
 ]
 
 test.describe("Screenshots", () => {

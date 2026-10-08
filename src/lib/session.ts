@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server"
 export type Session = {
   userId: string
   email: string
-  profile: Pick<ProfileRow, "id" | "full_name" | "email" | "role" | "active" | "must_change_password">
+  profile: Pick<ProfileRow, "id" | "full_name" | "email" | "role" | "active" | "must_change_password" | "phone" | "avatar_path" | "cover_path">
 }
 
 /** The signed-in user and their profile, verified with Supabase Auth. Cached per request. */
@@ -21,7 +21,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   if (!claims?.sub) return null
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, active, must_change_password")
+    .select("id, full_name, email, role, active, must_change_password, phone, avatar_path, cover_path")
     .eq("id", claims.sub)
     .maybeSingle()
   if (!profile) return null

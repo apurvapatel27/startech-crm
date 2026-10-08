@@ -4,7 +4,7 @@ import * as React from "react"
 
 import type { Role } from "@/lib/roles"
 
-export type ShellUser = { id: string; name: string; email: string; role: Role }
+export type ShellUser = { id: string; name: string; email: string; role: Role; avatarUrl: string | null; coverUrl: string | null }
 
 const UserContext = React.createContext<ShellUser | null>(null)
 

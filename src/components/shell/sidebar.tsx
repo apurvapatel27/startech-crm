@@ -79,8 +79,12 @@ function ProfileBanner() {
   const user = useUser()
   return (
     <div className="relative h-36 shrink-0 overflow-hidden bg-brand-pattern">
+      {user.coverUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- Storage URL, already resized to 1600px
+        <img src={user.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
+      )}
       <div className="absolute top-5 left-4">
-        <InitialsAvatar name={user.name} size="lg" className="ring-2 ring-topbar-foreground/80" />
+        <InitialsAvatar name={user.name} src={user.avatarUrl} size="lg" className="ring-2 ring-topbar-foreground/80" />
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger className="absolute inset-x-0 bottom-0 flex h-11 items-center gap-2 bg-overlay px-4 text-left text-topbar-foreground outline-none focus-visible:ring-2 focus-visible:ring-topbar-foreground/60 focus-visible:ring-inset">

@@ -7,14 +7,15 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { CallRow, Database, LeadRow, StageHistoryRow } from "@/lib/database.types"
 
 export type LeadDetail = LeadRow & {
-  owner: { full_name: string } | null
+  owner: { full_name: string; avatar_path: string | null } | null
   vendor: { name: string } | null
   batch: { list_name: string; file_name: string } | null
   importer: { full_name: string } | null
 }
 
-export type CallEntry = CallRow & { user: { full_name: string } | null }
-export type StageEntry = StageHistoryRow & { user: { full_name: string } | null }
+type Who = { full_name: string; avatar_path: string | null } | null
+export type CallEntry = CallRow & { user: Who }
+export type StageEntry = StageHistoryRow & { user: Who }
 
 export type LeadBundle = { lead: LeadDetail; calls: CallEntry[]; history: StageEntry[] }
 
@@ -27,7 +28,7 @@ export async function loadLead(
   const leadQuery = supabase
     .from("leads")
     .select(
-      "*, owner:profiles!leads_owner_id_fkey(full_name), vendor:vendors!leads_vendor_id_fkey(name), batch:import_batches!leads_batch_id_fkey(list_name, file_name), importer:profiles!leads_imported_by_fkey(full_name:display_name)",
+      "*, owner:profiles!leads_owner_id_fkey(full_name, avatar_path), vendor:vendors!leads_vendor_id_fkey(name), batch:import_batches!leads_batch_id_fkey(list_name, file_name), importer:profiles!leads_imported_by_fkey(full_name:display_name)",
     )
     .eq("id", id)
     .maybeSingle()
@@ -42,13 +43,13 @@ export async function loadLead(
     leadQuery,
     supabase
       .from("calls")
-      .select("*, user:profiles!calls_user_id_fkey(full_name:display_name)")
+      .select("*, user:profiles!calls_user_id_fkey(full_name:display_name, avatar_path)")
       .eq("lead_id", id)
       .order("started_at", { ascending: false })
       .limit(200),
     supabase
       .from("stage_history")
-      .select("*, user:profiles!stage_history_changed_by_fkey(full_name:display_name)")
+      .select("*, user:profiles!stage_history_changed_by_fkey(full_name:display_name, avatar_path)")
       .eq("lead_id", id)
       .order("changed_at", { ascending: false })
       .limit(200),

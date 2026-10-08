@@ -1,5 +1,6 @@
-import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { initials } from "@/lib/format"
+import { profileImageUrl } from "@/lib/profile-images"
 import { tone, type Tone } from "@/lib/tones"
 import { cn } from "@/lib/utils"
 
@@ -14,17 +15,41 @@ export function toneForName(name: string): Tone {
 
 type InitialsAvatarProps = {
   name: string
-  size?: "sm" | "default" | "lg" | "xl"
+  /** Profile photo URL. Initials show while it loads, when it fails, or when there is none. */
+  src?: string | null
+  size?: "xs" | "sm" | "default" | "lg" | "xl"
   online?: boolean
   className?: string
 }
 
-export function InitialsAvatar({ name, size = "default", online, className }: InitialsAvatarProps) {
+export function InitialsAvatar({ name, src, size = "default", online, className }: InitialsAvatarProps) {
   return (
     <Avatar size={size} className={className}>
+      {src && <AvatarImage src={src} alt="" />}
       <AvatarFallback className={tone[toneForName(name)].soft}>{initials(name)}</AvatarFallback>
       {online && <AvatarBadge />}
     </Avatar>
+  )
+}
+
+/** A user's photo (or initials) followed by their name, for owner and history lines. */
+export function Person({
+  name,
+  avatarPath,
+  size = "xs",
+  className,
+}: {
+  name: string
+  /** profiles.avatar_path */
+  avatarPath?: string | null
+  size?: "xs" | "sm"
+  className?: string
+}) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 align-middle", className)}>
+      <InitialsAvatar name={name} src={profileImageUrl(avatarPath)} size={size} />
+      <span className="truncate">{name}</span>
+    </span>
   )
 }
 

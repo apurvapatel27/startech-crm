@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/shell/app-shell"
+import { profileImageUrl } from "@/lib/profile-images"
 import { can } from "@/lib/roles"
 import { getSession } from "@/lib/session"
 import { createClient } from "@/lib/supabase/server"
@@ -22,7 +23,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <AppShell user={{ id: profile.id, name: profile.full_name, email: profile.email, role: profile.role }} callsDue={callsDue}>
+    <AppShell
+      user={{
+        id: profile.id,
+        name: profile.full_name,
+        email: profile.email,
+        role: profile.role,
+        avatarUrl: profileImageUrl(profile.avatar_path),
+        coverUrl: profileImageUrl(profile.cover_path),
+      }}
+      callsDue={callsDue}
+    >
       {children}
     </AppShell>
   )

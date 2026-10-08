@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { AppRole } from "@/lib/database.types"
 import { formatDay } from "@/lib/format"
+import { profileImageUrl } from "@/lib/profile-images"
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLES } from "@/lib/roles"
 import { createUser, deleteUser, leadsOwnedBy, resetUserPassword, setUserActive, updateUser } from "./actions"
 
@@ -41,6 +42,7 @@ export type UserItem = {
   must_change_password: boolean
   created_at: string
   last_sign_in_at: string | null
+  avatar_path: string | null
 }
 
 const ROLE_TONE = { admin: "primary", sales_manager: "secondary", career_advisor: "info", lead_gen: "warning" } as const
@@ -90,7 +92,7 @@ export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; 
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", user: u })}>
           <PencilIcon />
-          Edit name and role
+          Edit details
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setDialog({ kind: "reset", user: u })} disabled={!u.active}>
           <KeyRoundIcon />
@@ -148,7 +150,7 @@ export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; 
                   <TableRow key={u.id} data-user={u.email} className={u.active ? "" : "opacity-70"}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <InitialsAvatar name={u.full_name} size="sm" />
+                        <InitialsAvatar name={u.full_name} src={profileImageUrl(u.avatar_path)} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-medium text-foreground">
                             {u.full_name}
@@ -173,7 +175,7 @@ export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; 
           <ul className="flex flex-col divide-y md:hidden">
             {users.map((u) => (
               <li key={u.id} className={`flex items-start gap-3 px-4 py-3 ${u.active ? "" : "opacity-70"}`}>
-                <InitialsAvatar name={u.full_name} size="sm" />
+                <InitialsAvatar name={u.full_name} src={profileImageUrl(u.avatar_path)} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">
                     {u.full_name}
@@ -331,11 +333,12 @@ function EditUserDialog({ user, isMe, onClose }: { user: UserItem; isMe: boolean
   const [pending, start] = React.useTransition()
   const [name, setName] = React.useState(user.full_name)
   const [role, setRole] = React.useState<AppRole>(user.role)
+  const [email, setEmail] = React.useState(user.email)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     start(async () => {
-      const res = await updateUser({ id: user.id, full_name: name, role })
+      const res = await updateUser({ id: user.id, full_name: name, role, email })
       if (!res.ok) return void toast.error("Couldn't save", { description: res.error })
       toast.success(`Saved ${name}`)
       onClose()
@@ -350,19 +353,28 @@ function EditUserDialog({ user, isMe, onClose }: { user: UserItem; isMe: boolean
             <DialogTitle>Edit {user.full_name}</DialogTitle>
             <DialogDescription>{user.email}</DialogDescription>
           </DialogHeader>
-          <Field label="Full name" htmlFor="edit-name">
-            <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
-          </Field>
-          <Field label="Role" htmlFor="edit-role" hint={isMe ? "You can't change your own role." : `${ROLE_DESCRIPTION[role]} Takes effect on their next page load.`}>
-            <RoleSelect id="edit-role" value={role} onChange={setRole} disabled={isMe} />
-          </Field>
+          <DialogBody className="flex flex-col gap-5">
+            <Field label="Full name" htmlFor="edit-name">
+              <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+            </Field>
+            <Field
+              label="Email"
+              htmlFor="edit-email"
+              hint={email.trim().toLowerCase() !== user.email ? "They'll sign in with the new email from now on. Their password stays the same." : "Their sign-in email."}
+            >
+              <Input id="edit-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
+            </Field>
+            <Field label="Role" htmlFor="edit-role" hint={isMe ? "You can't change your own role." : `${ROLE_DESCRIPTION[role]} Takes effect on their next page load.`}>
+              <RoleSelect id="edit-role" value={role} onChange={setRole} disabled={isMe} />
+            </Field>
+          </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="ghost" tone="neutral" disabled={pending}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={pending || !name.trim()}>
+            <Button type="submit" disabled={pending || !name.trim() || !email.trim()}>
               {pending && <Loader2Icon className="animate-spin" />}
               Save
             </Button>

@@ -11,7 +11,7 @@ async function loadUsers() {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, active, must_change_password, created_at")
+    .select("id, full_name, email, role, active, must_change_password, created_at, avatar_path")
     .is("deleted_at", null)
     .order("active", { ascending: false })
     .order("full_name")

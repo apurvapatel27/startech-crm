@@ -51,7 +51,7 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]!.use.baseURL!
   mkdirSync(path.dirname(authFile("admin")), { recursive: true })
   const browser = await chromium.launch()
-  for (const role of ["admin", "sales_manager", "career_advisor", "lead_gen"] as TestRole[]) {
+  for (const role of ["admin", "sales_manager", "career_advisor", "lead_gen", "profile_me"] as TestRole[]) {
     const page = await browser.newPage({ baseURL })
     await signIn(page, USERS[role].email, password)
     await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 })

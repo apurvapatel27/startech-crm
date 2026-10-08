@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test"
 // Test users, one per role (plus one the Admin deactivates). Every seeded lead's name starts
 // with "E2E " so teardown can remove exactly what the tests created.
 
-export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me" | "reset_me" | "delete_me"
+export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me" | "reset_me" | "delete_me" | "profile_me" | "rename_me"
 
 export const USERS: Record<TestRole, { email: string; name: string; role: "admin" | "sales_manager" | "career_advisor" | "lead_gen" }> = {
   admin: { email: "e2e-admin@example.com", name: "E2E Admin", role: "admin" },
@@ -18,6 +18,8 @@ export const USERS: Record<TestRole, { email: string; name: string; role: "admin
   deactivate_me: { email: "e2e-deactivate@example.com", name: "E2E Deactivate Me", role: "career_advisor" },
   reset_me: { email: "e2e-reset@example.com", name: "E2E Reset Me", role: "career_advisor" },
   delete_me: { email: "e2e-delete@example.com", name: "E2E Delete Me", role: "career_advisor" },
+  profile_me: { email: "e2e-profile@example.com", name: "E2E Profile Me", role: "career_advisor" },
+  rename_me: { email: "e2e-rename@example.com", name: "E2E Rename Me", role: "lead_gen" },
 }
 
 export const LEADS = {
@@ -83,9 +85,13 @@ export async function signIn(page: Page, email: string, password: string, role?:
 
 /** Removes everything the tests created. Safe to run when nothing exists. */
 export async function cleanUp(admin: SupabaseClient) {
-  const emails = Object.values(USERS).map((u) => u.email)
-  const { data: profiles } = await admin.from("profiles").select("id").in("email", emails)
+  // Every test account uses an e2e-…@example.com address (also after a test changes it).
+  const { data: profiles } = await admin.from("profiles").select("id").like("email", "e2e-%@example.com")
   const ids = (profiles ?? []).map((p) => p.id)
+  for (const id of ids) {
+    const { data: files } = await admin.storage.from("profile-images").list(id)
+    if (files?.length) await admin.storage.from("profile-images").remove(files.map((f) => `${id}/${f.name}`))
+  }
   await admin.from("leads").delete().like("full_name", "E2E %")
   if (ids.length) await admin.from("import_batches").delete().in("imported_by", ids)
   await admin.from("vendors").delete().like("name", "E2E %")
