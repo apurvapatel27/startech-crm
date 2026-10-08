@@ -9,6 +9,7 @@ export default async function SettingsLayout({ children }: LayoutProps<"/setting
   const tabs = [
     { href: "/settings/users", label: "Users", show: !!role && can(role, "users") },
     { href: "/settings/vendors", label: "Vendors", show: !!role && can(role, "vendors") },
+    { href: "/settings/integrations", label: "Integrations", show: !!role && can(role, "integrations") },
     { href: "/settings/activity", label: "Activity", show: !!role && can(role, "activity") },
   ].filter((t) => t.show)
 

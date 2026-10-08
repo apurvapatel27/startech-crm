@@ -244,6 +244,44 @@ export type LogCallResult = {
   dnc: boolean
 }
 
+export type SheetSyncRow = {
+  id: string
+  spreadsheet_id: string
+  spreadsheet_title: string
+  sheet_id: number
+  sheet_title: string
+  mapping: Json
+  vendor_id: string | null
+  list_name: string
+  batch_id: string | null
+  enabled: boolean
+  created_by: string | null
+  created_at: string
+  running_since: string | null
+  last_synced_at: string | null
+  last_status: "ok" | "partial" | "failed" | null
+  last_error: string | null
+}
+
+export type SheetSyncLinkRow = { sync_id: string; lead_id: string; linked_at: string }
+
+export type SheetSyncRunRow = {
+  id: string
+  sync_id: string
+  trigger: "schedule" | "manual" | "setup"
+  run_by: string | null
+  started_at: string
+  finished_at: string | null
+  status: "running" | "ok" | "partial" | "failed"
+  rows_added: number
+  rows_updated: number
+  rows_matched: number
+  rows_skipped: number
+  rows_errors: number
+  messages: Json
+  error: string | null
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -279,6 +317,25 @@ export type Database = {
         [Rel<"stage_history_lead_id_fkey", "lead_id", "leads">, Rel<"stage_history_changed_by_fkey", "changed_by", "profiles">]
       >
       audit_log: Table<AuditLogRow, "action" | "entity", [Rel<"audit_log_user_id_fkey", "user_id", "profiles">]>
+      sheet_syncs: Table<
+        SheetSyncRow,
+        "spreadsheet_id" | "sheet_id" | "sheet_title" | "mapping" | "list_name",
+        [
+          Rel<"sheet_syncs_vendor_id_fkey", "vendor_id", "vendors">,
+          Rel<"sheet_syncs_batch_id_fkey", "batch_id", "import_batches">,
+          Rel<"sheet_syncs_created_by_fkey", "created_by", "profiles">,
+        ]
+      >
+      sheet_sync_links: Table<
+        SheetSyncLinkRow,
+        "sync_id" | "lead_id",
+        [Rel<"sheet_sync_links_sync_id_fkey", "sync_id", "sheet_syncs">, Rel<"sheet_sync_links_lead_id_fkey", "lead_id", "leads">]
+      >
+      sheet_sync_runs: Table<
+        SheetSyncRunRow,
+        "sync_id" | "trigger",
+        [Rel<"sheet_sync_runs_sync_id_fkey", "sync_id", "sheet_syncs">, Rel<"sheet_sync_runs_run_by_fkey", "run_by", "profiles">]
+      >
     }
     Views: { [_ in never]: never }
     Functions: {
@@ -320,6 +377,17 @@ export type Database = {
       stage_counts: { Args: { p_owner_id?: string | null }; Returns: { stage: LeadStage; leads: number }[] }
       report_outcomes: { Args: { p_days?: number }; Returns: { outcome: CallOutcome; calls: number }[] }
       report_vendors: { Args: never; Returns: VendorReportRow[] }
+      sheet_sync_insert: {
+        Args: { p_sync_id: string; p_rows: Json }
+        Returns: { row_idx: number; new_lead_id: string | null; problem: string | null }[]
+      }
+      sheet_sync_prune_runs: { Args: never; Returns: number }
+      sheet_sync_link: { Args: { p_sync_id: string; p_lead_ids: string[] }; Returns: number }
+      sheet_sync_update: { Args: { p_rows: Json }; Returns: { out_lead_id: string; problem: string | null }[] }
+      sheet_sync_status: {
+        Args: { p_lead_ids: string[] }
+        Returns: { lead_id: string; stage: string; owner_name: string | null; next_follow_up_at: string | null; last_outcome: string | null }[]
+      }
     }
     Enums: {
       app_role: AppRole

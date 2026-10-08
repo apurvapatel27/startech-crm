@@ -9,26 +9,26 @@ const ROLES: Record<string, { label: string; nav: string[]; allowed: string[]; b
   admin: {
     label: "Admin",
     nav: ["/dashboard", "/calls", "/pipeline", "/leads", "/import", "/import/history", "/reports", "/settings", "/styleguide"],
-    allowed: ["/dashboard", "/calls", "/pipeline", "/leads", "/import", "/import/history", "/reports", "/settings/users", "/settings/vendors", "/settings/activity"],
+    allowed: ["/dashboard", "/calls", "/pipeline", "/leads", "/import", "/import/history", "/reports", "/settings/users", "/settings/vendors", "/settings/activity", "/settings/integrations"],
     blocked: [],
   },
   sales_manager: {
     label: "Sales manager",
     nav: ["/dashboard", "/calls", "/pipeline", "/leads", "/import", "/import/history", "/reports", "/settings"],
     allowed: ["/dashboard", "/calls", "/pipeline", "/leads", "/import", "/import/history", "/reports", "/settings/vendors"],
-    blocked: ["/settings/users", "/settings/activity", "/styleguide"],
+    blocked: ["/settings/users", "/settings/activity", "/settings/integrations", "/styleguide"],
   },
   career_advisor: {
     label: "Career advisor",
     nav: ["/dashboard", "/calls", "/pipeline", "/leads", "/reports"],
     allowed: ["/dashboard", "/calls", "/pipeline", "/leads", "/reports"],
-    blocked: ["/import", "/import/history", "/settings/users", "/settings/vendors", "/settings/activity", "/styleguide"],
+    blocked: ["/import", "/import/history", "/settings/users", "/settings/vendors", "/settings/activity", "/settings/integrations", "/styleguide"],
   },
   lead_gen: {
     label: "Lead gen specialist",
     nav: ["/dashboard", "/leads", "/import", "/import/history", "/reports", "/settings"],
     allowed: ["/dashboard", "/leads", "/import", "/import/history", "/reports", "/settings/vendors"],
-    blocked: ["/calls", "/pipeline", "/settings/users", "/settings/activity", "/styleguide"],
+    blocked: ["/calls", "/pipeline", "/settings/users", "/settings/activity", "/settings/integrations", "/styleguide"],
   },
 }
 

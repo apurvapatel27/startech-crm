@@ -28,6 +28,7 @@ const KINDS = [
   { key: "call", label: "Calls" },
   { key: "import", label: "Imports" },
   { key: "vendor", label: "Vendors" },
+  { key: "sheet", label: "Sheets" },
   { key: "leads.export", label: "Exports" },
 ] as const
 type Kind = (typeof KINDS)[number]["key"]
@@ -42,6 +43,7 @@ const CATEGORY: Record<string, { label: string; tone: "primary" | "secondary" | 
   call: { label: "Call", tone: "success" },
   import: { label: "Import", tone: "info" },
   vendor: { label: "Vendor", tone: "warning" },
+  sheet: { label: "Sheet", tone: "info" },
   leads: { label: "Export", tone: "neutral" },
 }
 const category = (action: string) => CATEGORY[action.split(".")[0]!] ?? { label: "Other", tone: "neutral" as const }
@@ -107,6 +109,16 @@ function describe(e: Entry) {
       return `Updated vendor ${who}`
     case "vendor.delete":
       return `Deleted vendor ${who}`
+    case "sheet.connect":
+      return `Connected the sheet ${text(d, "sheet")} › ${text(d, "tab")} as ${who}`
+    case "sheet.update": {
+      const enabled = d && typeof d === "object" && !Array.isArray(d) ? d.enabled : null
+      const [was, now] = Array.isArray(enabled) ? enabled : [null, null]
+      if (typeof now === "boolean" && was !== now) return `${now ? "Turned on" : "Paused"} auto-sync for ${who}`
+      return `Changed the sheet sync ${who}`
+    }
+    case "sheet.disconnect":
+      return `Disconnected the sheet ${text(d, "sheet")} › ${text(d, "tab")} (${who})`
     case "leads.export":
       return `Exported ${text(d, "rows") ?? ""} leads`
     default:

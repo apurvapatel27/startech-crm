@@ -35,6 +35,20 @@ async function as(id, sql, params = []) {
 }
 const sys = (sql, params) => db.query(sql, params).then((r) => r.rows);
 
+/** Runs SQL as the server with the secret key (Supabase's service_role). */
+async function asService(sql, params = []) {
+  await db.query("begin");
+  try {
+    await db.query("set local role service_role");
+    const res = await db.query(sql, params);
+    await db.query("commit");
+    return res.rows;
+  } catch (e) {
+    await db.query("rollback");
+    throw e;
+  }
+}
+
 async function createUser(key, role, active = true) {
   const id = uid();
   // Like Supabase Auth: the row is inserted with provider metadata only, and app_metadata
@@ -67,6 +81,7 @@ before(async () => {
 });
 
 after(async () => {
+  await sys(`delete from public.sheet_syncs where created_by = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from public.leads where imported_by = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from public.import_batches where imported_by = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from public.vendors where name like $1`, [`%${tag}%`]);
@@ -436,5 +451,77 @@ describe("my profile", () => {
     const [bucket] = await sys(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'profile-images'`);
     assert.equal(bucket.file_size_limit, "5242880");
     assert.deepEqual(bucket.allowed_mime_types, ["image/jpeg", "image/png", "image/webp"]);
+  });
+});
+
+describe("google sheet sync", () => {
+  let syncId;
+  // Earlier suites change U.sheetAdmin; this one gets its own.
+  before(() => createUser("sheetAdmin", "admin"));
+  const sheetRow = (n, extra = {}) => ({ full_name: `Sheet Lead ${n} ${tag}`, phone_e164: phone(8000 + n), market: "USA", timezone: "America/New_York", ...extra });
+
+  test("only Admins can see and set up sheet syncs", async () => {
+    const insert = `insert into public.sheet_syncs (spreadsheet_id, spreadsheet_title, sheet_id, sheet_title, mapping, list_name)
+      values ($1, 'Team leads', 0, 'Sheet1', '{"full_name": "Name", "phone": "Phone"}', $2) returning id`;
+    await assert.rejects(as(U.manager, insert, [`sheet${tag}manager0000000000`, `List ${tag}`]), /row-level security/);
+    [{ id: syncId }] = await as(U.sheetAdmin, insert, [`sheet${tag}admin000000000000`, `List ${tag}`]);
+    assert.equal((await as(U.manager, `select id from public.sheet_syncs where id = $1`, [syncId])).length, 0);
+    assert.equal((await as(U.sheetAdmin, `select id from public.sheet_syncs where id = $1`, [syncId])).length, 1);
+    const [log] = await sys(`select action, user_id from public.audit_log where entity_id = $1`, [syncId]);
+    assert.deepEqual(log, { action: "sheet.connect", user_id: U.sheetAdmin });
+  });
+
+  test("the sync functions are for the server only", async () => {
+    await assert.rejects(as(U.sheetAdmin, `select * from public.sheet_sync_insert($1, '[]')`, [syncId]), /permission denied/);
+    await assert.rejects(as(U.sheetAdmin, `select * from public.sheet_sync_update('[]')`), /permission denied/);
+    await assert.rejects(as(U.sheetAdmin, `select * from public.sheet_sync_status('{}')`), /permission denied/);
+    await assert.rejects(as(U.sheetAdmin, `insert into public.sheet_sync_runs (sync_id, trigger) values ($1, 'manual')`, [syncId]), /permission denied/);
+  });
+
+  test("new rows become leads in the sync's batch; collisions come back as problems", async () => {
+    const rows = [sheetRow(1), sheetRow(2, { email: `Sheet2-${tag}@Example.com` }), sheetRow(3, { phone_e164: phone(8001) })];
+    const out = await asService(`select * from public.sheet_sync_insert($1, $2)`, [syncId, JSON.stringify(rows)]);
+    assert.deepEqual(out.map((r) => [r.row_idx, !!r.new_lead_id, r.problem]), [[0, true, null], [1, true, null], [2, false, "Already in the CRM"]]);
+    const [sync] = await sys(`select batch_id from public.sheet_syncs where id = $1`, [syncId]);
+    const leads = await sys(`select email, batch_id, imported_by from public.leads where id = any($1::uuid[])`, [out.filter((r) => r.new_lead_id).map((r) => r.new_lead_id)]);
+    assert.ok(leads.every((l) => l.batch_id === sync.batch_id && l.imported_by === U.sheetAdmin));
+    assert.ok(leads.some((l) => l.email === `sheet2-${tag}@example.com`));
+    const [batch] = await sys(`select rows_added, list_name from public.import_batches where id = $1`, [sync.batch_id]);
+    assert.deepEqual(batch, { rows_added: 2, list_name: `List ${tag}` });
+    const [{ n }] = await sys(`select count(*)::int as n from public.sheet_sync_links where sync_id = $1`, [syncId]);
+    assert.equal(n, 2);
+  });
+
+  test("contact edits update the lead; a value another lead has is refused", async () => {
+    const [a] = await sys(`select id from public.leads where phone_e164 = $1`, [phone(8001)]);
+    const [b] = await sys(`select id from public.leads where phone_e164 = $1`, [phone(8002)]);
+    const out = await asService(`select * from public.sheet_sync_update($1)`, [
+      JSON.stringify([
+        { lead_id: a.id, full_name: `Renamed ${tag}`, university: "MIT" },
+        { lead_id: b.id, phone_e164: phone(8001) },
+      ]),
+    ]);
+    assert.deepEqual(out.map((r) => r.problem), [null, "That phone, email or LinkedIn already belongs to another lead"]);
+    const [lead] = await sys(`select full_name, university, stage from public.leads where id = $1`, [a.id]);
+    assert.deepEqual(lead, { full_name: `Renamed ${tag}`, university: "MIT", stage: "new" });
+    const [audit] = await sys(`select details->>'source' as source from public.audit_log where entity_id = $1 and action = 'lead.update'`, [a.id]);
+    assert.equal(audit.source, "sheet");
+  });
+
+  test("status for the write-back has stage, owner and the latest call", async () => {
+    const [a] = await sys(`select id from public.leads where phone_e164 = $1`, [phone(8001)]);
+    await sys(`update public.leads set owner_id = $2 where id = $1`, [a.id, U.advA]);
+    await sys(`insert into public.calls (lead_id, user_id, outcome, started_at) values ($1, $2, 'no_answer', now() - interval '1 hour'), ($1, $2, 'interested', now())`, [a.id, U.advA]);
+    const [row] = await asService(`select * from public.sheet_sync_status($1)`, [[a.id]]);
+    assert.equal(row.last_outcome, "interested");
+    const [owner] = await sys(`select display_name from public.profiles where id = $1`, [U.advA]);
+    assert.equal(row.owner_name, owner.display_name);
+  });
+
+  test("removing a sync keeps its leads", async () => {
+    const [sync] = await sys(`select batch_id from public.sheet_syncs where id = $1`, [syncId]);
+    await as(U.sheetAdmin, `delete from public.sheet_syncs where id = $1`, [syncId]);
+    const [{ n }] = await sys(`select count(*)::int as n from public.leads where batch_id = $1`, [sync.batch_id]);
+    assert.equal(n, 2);
   });
 });

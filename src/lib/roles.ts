@@ -51,6 +51,7 @@ export type Area =
   | "users"
   | "vendors"
   | "activity"
+  | "integrations"
   | "styleguide"
 
 const ACCESS: Record<Area, Role[]> = {
@@ -64,6 +65,7 @@ const ACCESS: Record<Area, Role[]> = {
   users: ["admin"],
   vendors: ["admin", "sales_manager", "lead_gen"],
   activity: ["admin"],
+  integrations: ["admin"],
   styleguide: ["admin"],
 }
 
@@ -99,6 +101,7 @@ const ROUTES: [prefix: string, area: Area][] = [
   ["/settings/users", "users"],
   ["/settings/vendors", "vendors"],
   ["/settings/activity", "activity"],
+  ["/settings/integrations", "integrations"],
   ["/styleguide", "styleguide"],
   ["/api/export", "leads"],
 ]

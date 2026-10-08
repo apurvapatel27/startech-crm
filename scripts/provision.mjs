@@ -7,6 +7,8 @@
 //   VERCEL_TOKEN           vercel.com/account/tokens
 //   ADMIN_EMAIL            the first Admin's email
 //   SUPABASE_ORG_ID        optional; defaults to your first Supabase organization
+//   GOOGLE_SERVICE_ACCOUNT_KEY_FILE  optional; path to the Google service account's JSON key
+//                          (Settings > Integrations > Google Sheets needs it)
 //
 // For each environment it:
 //   1. creates (or reuses) a Supabase project and reads its API keys
@@ -14,6 +16,8 @@
 //   3. creates (or reuses) a Vercel project, sets its env vars and deploys to production
 //   4. configures Supabase Auth: no sign-up, site URL, redirect URLs, recovery email
 //   5. creates the first Admin with a generated temporary password
+//   6. schedules the Google Sheet sync every 10 minutes with pg_cron + pg_net (Vercel Hobby
+//      cron runs only daily); the route's secret and URL are kept in Supabase Vault
 // Results (keys, URLs, the Admin password) are written to .env.<env>.local, which is ignored by git.
 
 import { execFileSync } from "node:child_process"
@@ -46,6 +50,12 @@ const SB_TOKEN = need("SUPABASE_ACCESS_TOKEN")
 const VC_TOKEN = need("VERCEL_TOKEN")
 const ADMIN_EMAIL = need("ADMIN_EMAIL").toLowerCase()
 const REGION = process.env.SUPABASE_REGION || "us-east-1"
+
+const GOOGLE_KEY_FILE = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE?.trim()
+if (GOOGLE_KEY_FILE && !existsSync(GOOGLE_KEY_FILE)) {
+  console.error(`✗ GOOGLE_SERVICE_ACCOUNT_KEY_FILE points to ${GOOGLE_KEY_FILE}, which doesn't exist`)
+  process.exit(1)
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const secret = (n = 18) => randomBytes(n).toString("base64url")
@@ -161,6 +171,41 @@ async function configureAuth(ref, siteUrl) {
   }
 }
 
+const sql = (ref, query) => sb("POST", `/v1/projects/${ref}/database/query`, { query })
+const literal = (v) => `'${String(v).replace(/'/g, "''")}'`
+
+/** Supabase calls the sheet-sync route every 10 minutes. */
+async function scheduleSheetSync(ref, siteUrl, syncSecret) {
+  await sql(ref, "create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions;")
+  const vault = Object.entries({ sheet_sync_url: `${siteUrl}/api/sheets/sync`, sheet_sync_secret: syncSecret })
+    .map(
+      ([name, value]) => `
+      do $$ begin
+        if exists (select 1 from vault.secrets where name = ${literal(name)}) then
+          perform vault.update_secret((select id from vault.secrets where name = ${literal(name)}), ${literal(value)});
+        else
+          perform vault.create_secret(${literal(value)}, ${literal(name)});
+        end if;
+      end $$;`,
+    )
+    .join("\n")
+  await sql(ref, vault)
+  await sql(
+    ref,
+    `select cron.schedule('sheet-sync', '*/10 * * * *', $job$
+      select net.http_post(
+        url := (select decrypted_secret from vault.decrypted_secrets where name = 'sheet_sync_url'),
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sheet_sync_secret')),
+        body := '{}'::jsonb,
+        timeout_milliseconds := 55000
+      )
+    $job$);`,
+  )
+  log("Sheet sync scheduled every 10 minutes (pg_cron + pg_net)")
+}
+
 async function seedAdmin(env, adminPassword) {
   execFileSync(process.execPath, ["scripts/seed-admin.mjs"], {
     stdio: "inherit",
@@ -230,17 +275,22 @@ for (const target of targets) {
   const env = await supabaseProject(names.supabase, saved)
   migrate(env.ref)
 
+  const syncSecret = saved.SHEET_SYNC_SECRET || secret(32)
+  const googleKey = GOOGLE_KEY_FILE ? Buffer.from(readFileSync(GOOGLE_KEY_FILE, "utf8").trim()).toString("base64") : saved.GOOGLE_SERVICE_ACCOUNT_KEY
   const project = await vercelProject(names.vercel)
   await setVercelEnv(project, {
     NEXT_PUBLIC_SUPABASE_URL: env.url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: env.publishable,
     SUPABASE_SECRET_KEY: env.secret,
+    SHEET_SYNC_SECRET: syncSecret,
+    ...(googleKey ? { GOOGLE_SERVICE_ACCOUNT_KEY: googleKey } : {}),
   })
   const deployment = deploy(project)
   const siteUrl = await productionUrl(project, deployment)
   log(`Live at ${siteUrl}`)
 
   await configureAuth(env.ref, siteUrl)
+  await scheduleSheetSync(env.ref, siteUrl, syncSecret)
 
   const adminPassword = saved.ADMIN_PASSWORD || `${secret(9)}7a`
   await seedAdmin(env, adminPassword)
@@ -258,6 +308,8 @@ for (const target of targets) {
       `E2E_BASE_URL=${siteUrl}`,
       `ADMIN_EMAIL=${ADMIN_EMAIL}`,
       `ADMIN_PASSWORD=${adminPassword}`,
+      `SHEET_SYNC_SECRET=${syncSecret}`,
+      ...(googleKey ? [`GOOGLE_SERVICE_ACCOUNT_KEY=${googleKey}`] : []),
       "",
     ].join("\n"),
   )

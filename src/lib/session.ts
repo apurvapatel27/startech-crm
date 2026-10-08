@@ -66,6 +66,8 @@ const AREAS = new Set<string>([
   "reports",
   "users",
   "vendors",
+  "activity",
+  "integrations",
   "styleguide",
 ])
 const isArea = (value: string): value is Area => AREAS.has(value)

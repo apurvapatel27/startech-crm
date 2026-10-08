@@ -92,6 +92,7 @@ export async function cleanUp(admin: SupabaseClient) {
     const { data: files } = await admin.storage.from("profile-images").list(id)
     if (files?.length) await admin.storage.from("profile-images").remove(files.map((f) => `${id}/${f.name}`))
   }
+  await admin.from("sheet_syncs").delete().like("list_name", "E2E %")
   await admin.from("leads").delete().like("full_name", "E2E %")
   if (ids.length) await admin.from("import_batches").delete().in("imported_by", ids)
   await admin.from("vendors").delete().like("name", "E2E %")

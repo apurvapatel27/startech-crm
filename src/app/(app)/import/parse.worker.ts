@@ -5,10 +5,8 @@
 
 import * as XLSX from "xlsx"
 
-import { isDoNotCall, stageFromCallStatus } from "@/lib/call-status"
-import type { AnalyzedRow, CleanRow, Mapping } from "@/lib/import-fields"
-import { cleanLinkedIn, cleanText, normalizeEmail } from "@/lib/normalize"
-import { areaInfo, normalizePhone } from "@/lib/phone"
+import type { AnalyzedRow, Mapping } from "@/lib/import-fields"
+import { cleanRow, missingReason } from "@/lib/import-row"
 
 export type WorkerIn =
   | { type: "open"; name: string; buffer: ArrayBuffer }
@@ -53,43 +51,17 @@ function readSheet(name: string) {
   return { headers: head, body: rows, line: start + 1 }
 }
 
-function clean(r: string[], m: Mapping): CleanRow {
-  const at = (i: number | null) => (i === null ? "" : (r[i] ?? ""))
-  const name =
-    cleanText(at(m.full_name), 200) ?? cleanText([at(m.first_name), at(m.last_name)].filter(Boolean).join(" "), 200) ?? ""
-  const phone = normalizePhone(at(m.phone))
-  const status = at(m.call_status)
-  const { market, timezone } = areaInfo(phone)
-  return {
-    full_name: name,
-    phone_e164: phone,
-    email: normalizeEmail(at(m.email)),
-    linkedin_url: cleanLinkedIn(at(m.linkedin)),
-    university: cleanText(at(m.university), 200),
-    grad_date: cleanText(at(m.grad_date), 40),
-    target_role: cleanText(at(m.target_role), 200),
-    visa_status: cleanText(at(m.visa_status), 80),
-    market,
-    timezone,
-    stage: m.call_status === null ? "new" : stageFromCallStatus(status),
-    notes: cleanText(at(m.notes), 5000),
-    dnc: m.call_status !== null && isDoNotCall(status),
-  }
-}
-
 async function analyze(m: Mapping) {
   const seen = { phone: new Set<string>(), email: new Set<string>(), linkedin: new Set<string>() }
   const out: AnalyzedRow[] = []
   const total = body.length
   for (let i = 0; i < total; i++) {
     const raw = body[i]!
-    const row = clean(raw, m)
+    const row = cleanRow(raw, m)
     const line = headerLine + i + 1
-    if (!row.full_name) {
-      out.push({ line, status: "missing", reason: "No name", row })
-    } else if (!row.phone_e164 && !row.email) {
-      const hadPhone = m.phone !== null && (raw[m.phone] ?? "") !== ""
-      out.push({ line, status: "missing", reason: hadPhone ? "Phone number isn't valid and there's no email" : "No phone or email", row })
+    const missing = missingReason(row, raw, m)
+    if (missing) {
+      out.push({ line, status: "missing", reason: missing, row })
     } else {
       const match = row.phone_e164 && seen.phone.has(row.phone_e164)
         ? "phone"
