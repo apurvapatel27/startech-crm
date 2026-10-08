@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test"
 // Test users, one per role (plus one the Admin deactivates). Every seeded lead's name starts
 // with "E2E " so teardown can remove exactly what the tests created.
 
-export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me" | "reset_me"
+export type TestRole = "admin" | "sales_manager" | "career_advisor" | "career_advisor_b" | "lead_gen" | "deactivate_me" | "reset_me" | "delete_me"
 
 export const USERS: Record<TestRole, { email: string; name: string; role: "admin" | "sales_manager" | "career_advisor" | "lead_gen" }> = {
   admin: { email: "e2e-admin@example.com", name: "E2E Admin", role: "admin" },
@@ -17,6 +17,7 @@ export const USERS: Record<TestRole, { email: string; name: string; role: "admin
   lead_gen: { email: "e2e-leadgen@example.com", name: "E2E Lead Gen", role: "lead_gen" },
   deactivate_me: { email: "e2e-deactivate@example.com", name: "E2E Deactivate Me", role: "career_advisor" },
   reset_me: { email: "e2e-reset@example.com", name: "E2E Reset Me", role: "career_advisor" },
+  delete_me: { email: "e2e-delete@example.com", name: "E2E Delete Me", role: "career_advisor" },
 }
 
 export const LEADS = {
@@ -27,6 +28,7 @@ export const LEADS = {
     linkedin_url: "https://www.linkedin.com/in/e2e-lead-bravo",
     owner: "career_advisor_b" as TestRole,
   },
+  delta: { full_name: "E2E Lead Delta", phone_e164: "+16175550144", owner: "delete_me" as TestRole },
   charlie: { full_name: "E2E Lead Charlie", email: "charlie@e2e.example.com", owner: "career_advisor" as TestRole, importedBy: "lead_gen" as TestRole },
 }
 
@@ -88,4 +90,14 @@ export async function cleanUp(admin: SupabaseClient) {
   if (ids.length) await admin.from("import_batches").delete().in("imported_by", ids)
   await admin.from("vendors").delete().like("name", "E2E %")
   for (const id of ids) await admin.auth.admin.deleteUser(id)
+  // Audit entries by or about test users, leads and vendors (the deletes above add some too).
+  // Before the profiles go: their audit rows would lose user_id.
+  if (ids.length) {
+    await admin.from("audit_log").delete().in("user_id", ids)
+    await admin.from("audit_log").delete().in("entity_id", ids)
+  }
+  // Deleting an auth user leaves its profile as a "(removed)" tombstone; test users go entirely.
+  if (ids.length) await admin.from("profiles").delete().in("id", ids)
+  await admin.from("audit_log").delete().like("details->>name", "E2E %")
+  await admin.from("audit_log").delete().like("details->>email", "e2e-%@example.com")
 }

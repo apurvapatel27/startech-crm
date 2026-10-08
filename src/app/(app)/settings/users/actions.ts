@@ -113,6 +113,44 @@ export async function setUserActive(input: z.input<typeof activeInput>): Promise
   })
 }
 
+/** How many leads someone owns, for the delete dialog. */
+export async function leadsOwnedBy(id: string): Promise<Result<number>> {
+  return run(async () => {
+    const v = uuid.parse(id)
+    await requireAction("users")
+    const supabase = await createClient()
+    const { count, error } = await supabase.from("leads").select("id", { count: "exact", head: true }).eq("owner_id", v)
+    if (error) throw new ActionError("Couldn't count their leads. Try again.")
+    return count ?? 0
+  })
+}
+
+const deleteInput = z.object({ id: uuid, newOwnerId: uuid.nullable() })
+
+/**
+ * Deletes an account. remove_user (one transaction) hands all their leads to the chosen
+ * person or the Unassigned pool, marks the profile removed and logs it; then the auth
+ * account is deleted. Calls and audit entries keep their name, shown with "(removed)".
+ * Not yourself, and never the last Admin.
+ */
+export async function deleteUser(input: z.input<typeof deleteInput>): Promise<Result<{ moved: number }>> {
+  return run(async () => {
+    const v = deleteInput.parse(input)
+    const session = await requireAction("users")
+    if (v.id === session.userId) throw new ActionError("You can't delete your own account.")
+    const supabase = await createClient()
+    const moved = must(await supabase.rpc("remove_user", { p_user_id: v.id, p_new_owner_id: v.newOwnerId }))
+    const { error } = await createAdminClient().auth.admin.deleteUser(v.id)
+    // Already gone counts as done; anything else can be retried (remove_user is a no-op the second time).
+    if (error && error.status !== 404) {
+      console.error(error)
+      throw new ActionError("Their leads moved and they can't sign in, but the account wasn't fully deleted. Try again.")
+    }
+    refresh()
+    return { moved }
+  })
+}
+
 const resetInput = z.object({ id: uuid, password })
 
 /** Sets a new temporary password; they must choose their own at next sign-in. */

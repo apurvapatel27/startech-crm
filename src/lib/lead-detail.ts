@@ -27,7 +27,7 @@ export async function loadLead(
   const leadQuery = supabase
     .from("leads")
     .select(
-      "*, owner:profiles!leads_owner_id_fkey(full_name), vendor:vendors!leads_vendor_id_fkey(name), batch:import_batches!leads_batch_id_fkey(list_name, file_name), importer:profiles!leads_imported_by_fkey(full_name)",
+      "*, owner:profiles!leads_owner_id_fkey(full_name), vendor:vendors!leads_vendor_id_fkey(name), batch:import_batches!leads_batch_id_fkey(list_name, file_name), importer:profiles!leads_imported_by_fkey(full_name:display_name)",
     )
     .eq("id", id)
     .maybeSingle()
@@ -42,13 +42,13 @@ export async function loadLead(
     leadQuery,
     supabase
       .from("calls")
-      .select("*, user:profiles!calls_user_id_fkey(full_name)")
+      .select("*, user:profiles!calls_user_id_fkey(full_name:display_name)")
       .eq("lead_id", id)
       .order("started_at", { ascending: false })
       .limit(200),
     supabase
       .from("stage_history")
-      .select("*, user:profiles!stage_history_changed_by_fkey(full_name)")
+      .select("*, user:profiles!stage_history_changed_by_fkey(full_name:display_name)")
       .eq("lead_id", id)
       .order("changed_at", { ascending: false })
       .limit(200),
@@ -61,6 +61,8 @@ export async function loadLead(
     history: (history.data ?? []) as StageEntry[],
   }
 }
+
+// People who may have been removed are selected as display_name ("Name (removed)").
 
 /** Active people who can own leads (Admin, Sales manager, Career advisor), for owner pickers. */
 export async function loadCallers(supabase: SupabaseClient<Database>) {

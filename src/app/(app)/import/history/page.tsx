@@ -22,7 +22,7 @@ async function loadBatches(page: number) {
   const res = await supabase
     .from("import_batches")
     .select(
-      "id, file_name, sheet_name, list_name, rows_total, rows_added, rows_duplicate, rows_in_file_duplicate, rows_missing_contact, rows_removed, status, imported_at, imported_by, undone_at, vendor:vendors!import_batches_vendor_id_fkey(name), importer:profiles!import_batches_imported_by_fkey(full_name), undoer:profiles!import_batches_undone_by_fkey(full_name)",
+      "id, file_name, sheet_name, list_name, rows_total, rows_added, rows_duplicate, rows_in_file_duplicate, rows_missing_contact, rows_removed, status, imported_at, imported_by, undone_at, vendor:vendors!import_batches_vendor_id_fkey(name), importer:profiles!import_batches_imported_by_fkey(full_name:display_name), undoer:profiles!import_batches_undone_by_fkey(full_name:display_name)",
       { count: "exact" },
     )
     .order("imported_at", { ascending: false })

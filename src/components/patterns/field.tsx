@@ -2,7 +2,7 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 type FieldProps = {
-  label: string
+  label: React.ReactNode
   htmlFor?: string
   hint?: React.ReactNode
   error?: React.ReactNode

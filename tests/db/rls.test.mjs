@@ -70,6 +70,8 @@ after(async () => {
   await sys(`delete from public.leads where imported_by = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from public.import_batches where imported_by = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from public.vendors where name like $1`, [`%${tag}%`]);
+  // Profiles first: deleting an auth user now leaves its profile behind as a tombstone.
+  await sys(`delete from public.profiles where id = any($1::uuid[])`, [Object.values(U)]);
   await sys(`delete from auth.users where id = any($1::uuid[])`, [Object.values(U)]);
   await db.end();
 });
@@ -309,5 +311,88 @@ describe("undo and delete", () => {
     await assert.rejects(as(U.admin, `insert into public.audit_log (action, entity) values ('x', 'y')`), /permission denied/);
     await assert.rejects(as(U.admin, `delete from public.stage_history`), /permission denied/);
     assert.equal((await as(U.manager, `select id from public.audit_log`)).length, 0, "audit log is Admin-only");
+  });
+});
+
+describe("removing users", () => {
+  let leaving, owned, callId;
+
+  before(async () => {
+    await createUser("leaving", "career_advisor");
+    leaving = U.leaving;
+    owned = [];
+    for (const n of [90, 91]) {
+      const [{ id }] = await sys(`insert into public.leads (full_name, phone_e164, owner_id, imported_by) values ('Owned', $1, $2, $3) returning id`, [phone(n), leaving, U.manager]);
+      owned.push(id);
+    }
+    [{ id: callId }] = await sys(`insert into public.calls (lead_id, user_id, outcome) values ($1, $2, 'no_answer') returning id`, [owned[0], leaving]);
+  });
+
+  test("only an Admin can remove, never themselves", async () => {
+    await assert.rejects(as(U.manager, `select public.remove_user($1, null)`, [leaving]), /Only an Admin/);
+    await assert.rejects(as(U.admin, `select public.remove_user($1, null)`, [U.admin]), /your own account/);
+  });
+
+  test("the new owner must be an active caller", async () => {
+    await assert.rejects(as(U.admin, `select public.remove_user($1, $2)`, [leaving, U.leadgen]), /Pick an active/);
+    await assert.rejects(as(U.admin, `select public.remove_user($1, $2)`, [leaving, U.gone]), /Pick an active/);
+    await assert.rejects(as(U.admin, `select public.remove_user($1, $2)`, [leaving, leaving]), /Pick an active/);
+  });
+
+  test("leads move, the profile becomes a '(removed)' tombstone, history keeps the name", async () => {
+    const [{ remove_user: moved }] = await as(U.admin, `select public.remove_user($1, $2)`, [leaving, U.advB]);
+    assert.equal(moved, 2);
+    const leads = await sys(`select owner_id from public.leads where id = any($1::uuid[])`, [owned]);
+    assert.ok(leads.every((l) => l.owner_id === U.advB));
+
+    // The auth account goes next; the profile and the call stay.
+    await sys(`delete from auth.users where id = $1`, [leaving]);
+    const [p] = await sys(`select active, deleted_at, display_name, full_name from public.profiles where id = $1`, [leaving]);
+    assert.equal(p.active, false);
+    assert.ok(p.deleted_at);
+    assert.equal(p.display_name, `${p.full_name} (removed)`);
+    const [call] = await as(U.admin, `select c.user_id, p.display_name from public.calls c join public.profiles p on p.id = c.user_id where c.id = $1`, [callId]);
+    assert.equal(call.user_id, leaving);
+    assert.match(call.display_name, /\(removed\)$/);
+
+    const audit = await sys(`select action, user_id, details from public.audit_log where entity_id = $1 and action = 'user.delete'`, [leaving]);
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].user_id, U.admin);
+    assert.equal(audit[0].details.leads_moved, 2);
+
+    // Removing again is a no-op, and the tombstone can't be brought back.
+    const [{ remove_user: again }] = await as(U.admin, `select public.remove_user($1, null)`, [leaving]);
+    assert.equal(again, 0);
+    await assert.rejects(as(U.admin, `update public.profiles set active = true where id = $1`, [leaving]), /was removed/);
+  });
+
+  test("the email can be used for a new account", async () => {
+    const [{ email }] = await sys(`select email from public.profiles where id = $1`, [leaving]);
+    const id = uid();
+    await sys(`insert into auth.users (id, email) values ($1, $2)`, [id, email]);
+    const [p] = await sys(`select deleted_at from public.profiles where id = $1`, [id]);
+    assert.equal(p.deleted_at, null);
+    U.reused = id;
+  });
+
+  test("deactivate and reactivate are logged as such", async () => {
+    await as(U.admin, `update public.profiles set active = false where id = $1`, [U.advB]);
+    await as(U.admin, `update public.profiles set active = true where id = $1`, [U.advB]);
+    const audit = await sys(`select action from public.audit_log where entity_id = $1 order by id`, [U.advB]);
+    const actions = audit.map((a) => a.action);
+    assert.ok(actions.includes("user.deactivate") && actions.includes("user.reactivate"), actions.join());
+  });
+
+  test("the last active Admin can't be removed, deactivated or demoted", async () => {
+    // Every other Admin from earlier runs steps aside for this test.
+    await sys(`update public.profiles set active = false where role = 'admin' and id <> $1 and deleted_at is null`, [U.admin]);
+    await createUser("admin2", "admin");
+    // With two Admins, one can remove the other.
+    const [{ remove_user: n }] = await as(U.admin2, `select public.remove_user($1, null)`, [U.admin]);
+    assert.equal(n, 0);
+    // admin2 is now the last one: no demoting, deactivating or removing them by any route.
+    await assert.rejects(as(U.admin2, `select public.remove_user($1, null)`, [U.admin2]), /your own account/);
+    await assert.rejects(as(U.admin2, `update public.profiles set role = 'sales_manager' where id = $1`, [U.admin2]), /at least one active Admin/);
+    await assert.rejects(sys(`update public.profiles set active = false where id = $1`, [U.admin2]), /at least one active Admin/);
   });
 });

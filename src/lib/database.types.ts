@@ -52,6 +52,10 @@ export type ProfileRow = {
   active: boolean
   must_change_password: boolean
   zoom_user_id: string | null
+  /** Set when the account was deleted; the row stays so history keeps the name. */
+  deleted_at: string | null
+  /** full_name, plus " (removed)" once deleted_at is set. Generated. */
+  display_name: string
   created_at: string
   updated_at: string
 }
@@ -301,6 +305,7 @@ export type Database = {
       }
       import_leads: { Args: { p_batch_id: string; p_rows: Json }; Returns: number }
       undo_import: { Args: { p_batch_id: string }; Returns: number }
+      remove_user: { Args: { p_user_id: string; p_new_owner_id?: string | null }; Returns: number }
       log_export: { Args: { p_rows: number; p_filters: Json }; Returns: undefined }
       report_calls_by_day: {
         Args: { p_days?: number }

@@ -1,6 +1,6 @@
 import { test, type Page } from "@playwright/test"
 
-import { authFile, state, type TestRole } from "./helpers"
+import { authFile, state, USERS, type TestRole } from "./helpers"
 
 // Screenshots for visual review, not assertions: `SHOTS=1 npx playwright test screens`.
 // Each screen at 1440px light and 390px dark, saved to .shots/ (git-ignored).
@@ -8,6 +8,17 @@ const SCREENS: { name: string; role: TestRole; path: () => string; prepare?: (pa
   { name: "leads", role: "sales_manager", path: () => "/leads?q=E2E%20Lead" },
   { name: "lead-drawer", role: "sales_manager", path: () => `/leads/${state().leads.bravo}` },
   { name: "calls", role: "sales_manager", path: () => "/calls" },
+  {
+    name: "users-delete",
+    role: "admin",
+    path: () => "/settings/users",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: `Actions for ${USERS.delete_me.name}` }).first().click()
+      await page.getByRole("menuitem", { name: "Delete" }).click()
+      await page.getByTestId("owned-count").waitFor()
+    },
+  },
+  { name: "activity", role: "admin", path: () => "/settings/activity" },
 ]
 
 test.describe("Screenshots", () => {

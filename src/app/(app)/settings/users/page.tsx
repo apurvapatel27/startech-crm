@@ -12,6 +12,7 @@ async function loadUsers() {
   const { data, error } = await supabase
     .from("profiles")
     .select("id, full_name, email, role, active, must_change_password, created_at")
+    .is("deleted_at", null)
     .order("active", { ascending: false })
     .order("full_name")
   if (error) return { error, users: [] as UserItem[], now: Date.now() }

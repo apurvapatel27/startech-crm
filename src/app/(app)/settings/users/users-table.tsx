@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { KeyRoundIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, PowerIcon, RefreshCwIcon, UserPlusIcon } from "lucide-react"
+import { KeyRoundIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, PowerIcon, RefreshCwIcon, Trash2Icon, UserPlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { CopyButton } from "@/components/patterns/copy-button"
@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -29,7 +30,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { AppRole } from "@/lib/database.types"
 import { formatDay } from "@/lib/format"
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLES } from "@/lib/roles"
-import { createUser, resetUserPassword, setUserActive, updateUser } from "./actions"
+import { createUser, deleteUser, leadsOwnedBy, resetUserPassword, setUserActive, updateUser } from "./actions"
 
 export type UserItem = {
   id: string
@@ -61,6 +62,7 @@ type Dialogs =
   | { kind: "edit"; user: UserItem }
   | { kind: "reset"; user: UserItem }
   | { kind: "active"; user: UserItem }
+  | { kind: "delete"; user: UserItem }
   | null
 
 export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; now: number }) {
@@ -100,6 +102,10 @@ export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; 
             <DropdownMenuItem variant={u.active ? "destructive" : "default"} onSelect={() => setDialog({ kind: "active", user: u })}>
               <PowerIcon />
               {u.active ? "Deactivate" : "Reactivate"}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ kind: "delete", user: u })}>
+              <Trash2Icon />
+              Delete
             </DropdownMenuItem>
           </>
         )}
@@ -190,6 +196,13 @@ export function UsersTable({ users, me, now }: { users: UserItem[]; me: string; 
       {dialog?.kind === "edit" && <EditUserDialog user={dialog.user} isMe={dialog.user.id === me} onClose={close} />}
       {dialog?.kind === "reset" && <ResetPasswordDialog user={dialog.user} onClose={close} />}
       {dialog?.kind === "active" && <ActiveDialog user={dialog.user} onClose={close} />}
+      {dialog?.kind === "delete" && (
+        <DeleteDialog
+          user={dialog.user}
+          takers={users.filter((u) => u.active && u.role !== "lead_gen" && u.id !== dialog.user.id)}
+          onClose={close}
+        />
+      )}
     </>
   )
 }
@@ -452,13 +465,13 @@ function ActiveDialog({ user, onClose }: { user: UserItem; onClose: () => void }
           </DialogDescription>
         </DialogHeader>
         {deactivating && sells && (
-          <div className="flex items-start gap-3">
+          <DialogBody className="flex items-start gap-3">
             <Checkbox id="release" checked={release} onCheckedChange={(v) => setRelease(v === true)} className="mt-0.5" />
             <Label htmlFor="release" className="flex-col items-start gap-0.5 font-normal">
               <span className="font-medium">Move their open leads to Unassigned</span>
               <span className="text-xs text-muted-foreground">So a Sales manager can hand them to someone else. Enrolled and closed leads stay with them.</span>
             </Label>
-          </div>
+          </DialogBody>
         )}
         <DialogFooter>
           <DialogClose asChild>
@@ -469,6 +482,107 @@ function ActiveDialog({ user, onClose }: { user: UserItem; onClose: () => void }
           <Button tone={deactivating ? "destructive" : "primary"} disabled={pending} onClick={confirm} data-testid="confirm-active">
             {pending && <Loader2Icon className="animate-spin" />}
             {deactivating ? "Deactivate" : "Reactivate"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const UNASSIGNED = "unassigned"
+
+/** Delete an account: shows how many leads they own and makes the Admin pick who gets them. */
+function DeleteDialog({ user, takers, onClose }: { user: UserItem; takers: UserItem[]; onClose: () => void }) {
+  const [pending, start] = React.useTransition()
+  const [owned, setOwned] = React.useState<number | null>(null)
+  const [countError, setCountError] = React.useState<string | null>(null)
+  const [taker, setTaker] = React.useState<string>("")
+
+  React.useEffect(() => {
+    let live = true
+    leadsOwnedBy(user.id).then((res) => {
+      if (!live) return
+      if (res.ok) setOwned(res.data)
+      else setCountError(res.error)
+    })
+    return () => {
+      live = false
+    }
+  }, [user.id])
+
+  const needsTaker = owned !== null && owned > 0
+  const ready = owned !== null && (!needsTaker || taker !== "")
+  const leads = (n: number) => `${n} ${n === 1 ? "lead" : "leads"}`
+
+  const confirm = () =>
+    start(async () => {
+      const newOwnerId = !needsTaker || taker === UNASSIGNED ? null : taker
+      const res = await deleteUser({ id: user.id, newOwnerId })
+      if (!res.ok) return void toast.error("Couldn't delete the account", { description: res.error })
+      const to = newOwnerId ? takers.find((t) => t.id === newOwnerId)?.full_name : "Unassigned"
+      toast.success(`Deleted ${user.full_name}`, { description: res.data.moved ? `${leads(res.data.moved)} moved to ${to}.` : undefined })
+      onClose()
+    })
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
+      <DialogContent className="sm:max-w-120" data-testid="delete-user-dialog">
+        <DialogHeader>
+          <DialogTitle>Delete {user.full_name}?</DialogTitle>
+          <DialogDescription>
+            {`Their account is removed and they can't sign in. Calls they logged and the audit log keep their name, shown as “${user.full_name} (removed)”. This can't be undone.`}
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogBody>
+        {countError ? (
+          <Alert tone="destructive">
+            <AlertDescription>{countError}</AlertDescription>
+          </Alert>
+        ) : owned === null ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2Icon className="size-4 animate-spin" /> Counting their leads…
+          </p>
+        ) : needsTaker ? (
+          <Field
+            label={
+              <span>
+                They own <span data-testid="owned-count">{leads(owned)}</span>. Who gets them?
+              </span>
+            }
+            htmlFor="delete-taker"
+            hint="Every lead they own moves, open or closed, with its history."
+          >
+            <Select value={taker} onValueChange={setTaker}>
+              <SelectTrigger id="delete-taker" className="w-full" aria-label="Who gets their leads">
+                <SelectValue placeholder="Choose a person or the Unassigned pool" />
+              </SelectTrigger>
+              <SelectContent>
+                {takers.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.full_name} <span className="text-muted-foreground">· {ROLE_LABEL[t.role]}</span>
+                  </SelectItem>
+                ))}
+                <SelectItem value={UNASSIGNED}>Unassigned pool</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : (
+          <p className="text-sm text-muted-foreground" data-testid="owned-count">
+            They don&apos;t own any leads.
+          </p>
+        )}
+        </DialogBody>
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="ghost" tone="neutral" disabled={pending}>
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button tone="destructive" disabled={pending || !ready} onClick={confirm} data-testid="confirm-delete">
+            {pending && <Loader2Icon className="animate-spin" />}
+            {needsTaker ? "Move leads and delete" : "Delete account"}
           </Button>
         </DialogFooter>
       </DialogContent>
