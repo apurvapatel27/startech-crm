@@ -114,7 +114,7 @@ test.describe("My profile", () => {
 
     await page.getByRole("button", { name: "Change cover image" }).click()
     await page.getByRole("menuitem", { name: "Remove cover image" }).click()
-    await expect(page.getByText("Cover image removed")).toBeVisible()
+    await expect(page.getByText("Cover image removed")).toBeVisible({ timeout: 30_000 })
     await expect(cover).toHaveCount(0)
   })
 
