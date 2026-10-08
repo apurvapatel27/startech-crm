@@ -65,6 +65,14 @@ export function useLeadBundle(id: string | null) {
       .catch(() => {})
   }, [id, user.role, callers.length])
 
+  // A Zoom call saved, logged or given a recording elsewhere on the page.
+  React.useEffect(() => {
+    if (!id) return
+    const onChange = (e: Event) => (e as CustomEvent<{ leadId: string }>).detail?.leadId === id && setVersion((v) => v + 1)
+    window.addEventListener("crm:calls-changed", onChange)
+    return () => window.removeEventListener("crm:calls-changed", onChange)
+  }, [id])
+
   return { state, callers, reload: () => setVersion((v) => v + 1) }
 }
 
@@ -89,7 +97,7 @@ export function LeadDrawer() {
           )}
           <SheetDescription className="sr-only">Lead details, call logging and history</SheetDescription>
         </SheetHeader>
-        <SheetBody className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <SheetBody className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20 sm:pb-20">
           {state.status === "loading" && <LeadSkeleton />}
           {state.status === "missing" && <LeadMissing />}
           {state.status === "error" && <LeadError onRetry={reload} />}

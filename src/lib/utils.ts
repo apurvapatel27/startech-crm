@@ -11,3 +11,6 @@ export const cn = createCn({
     },
   },
 })
+
+/** The docked Zoom phone stays usable while a dialog or drawer is open. */
+export const insideZoomPhone = (e: Event) => e.target instanceof Element && !!e.target.closest("[data-zoom-phone]")

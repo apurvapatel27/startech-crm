@@ -17,6 +17,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={resolvedTheme as ToasterProps["theme"]}
       position="bottom-right"
+      // Clear of the Zoom Phone button docked bottom-right.
+      offset={{ bottom: 72, right: 16 }}
+      mobileOffset={{ bottom: 64 }}
       duration={4000}
       gap={12}
       icons={{

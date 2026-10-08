@@ -12,6 +12,7 @@ import {
   PencilIcon,
   PhoneIcon,
   PhoneMissedIcon,
+  PlayIcon,
   Trash2Icon,
   UserPlusIcon,
   VoicemailIcon,
@@ -42,6 +43,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { CallButton } from "@/components/zoom/call-button"
 import { assignLeads, changeStage, deleteLeads, updateLead } from "@/app/(app)/leads/actions"
 import type { CallOutcome } from "@/lib/database.types"
 import { formatClock, formatDay, formatDuration, followUpLabel, zoneLabel } from "@/lib/format"
@@ -53,6 +55,7 @@ import { STAGES, stageLabel, type StageKey } from "@/lib/stages"
 import type { Tone } from "@/lib/tones"
 import { cn } from "@/lib/utils"
 import { FollowUpPicker, fromLocalInput, toLocalInput } from "./follow-up-picker"
+import { LogCallDialog } from "./log-call-dialog"
 import { LogCallForm } from "./log-call-form"
 
 type LeadPanelProps = {
@@ -115,13 +118,7 @@ export function LeadPanel({ bundle, role, userId, callers, onChanged, onDeleted,
 
       <div className="mt-4 flex flex-wrap gap-2">
         <ViewLinkedInButton url={lead.linkedin_url} className="flex-1 sm:flex-none" />
-        {lead.phone_e164 && canEdit && !lead.dnc && (
-          <Button asChild variant="soft" tone="success" className="flex-1 sm:flex-none">
-            <a href={`tel:${lead.phone_e164}`}>
-              <PhoneIcon /> Call {formatPhone(lead.phone_e164)}
-            </a>
-          </Button>
-        )}
+        {canEdit && <CallButton lead={lead} size="full" tone="success" className="flex-1 sm:flex-none" />}
       </div>
 
       {canSeeHistory ? (
@@ -162,7 +159,7 @@ export function LeadPanel({ bundle, role, userId, callers, onChanged, onDeleted,
             </TabsContent>
           )}
           <TabsContent value="history">
-            <History bundle={bundle} now={now} />
+            <History bundle={bundle} now={now} canLog={canEdit} onChanged={onChanged} />
           </TabsContent>
         </Tabs>
       ) : (
@@ -481,7 +478,17 @@ function EditLead({ bundle, onDone }: { bundle: LeadBundle; onDone: (changed: bo
 }
 
 type Event =
-  | { kind: "call"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: React.ReactNode; note?: string }
+  | {
+      kind: "call"
+      at: string
+      id: string
+      tone: Tone
+      icon: React.ReactNode
+      title: string
+      meta: React.ReactNode
+      note?: string
+      actions: React.ReactNode
+    }
   | { kind: "stage"; at: string; id: string; tone: Tone; icon: React.ReactNode; title: string; meta: React.ReactNode }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -505,22 +512,42 @@ function dots(parts: React.ReactNode[]) {
     ))
 }
 
-function History({ bundle, now }: { bundle: LeadBundle; now: Date }) {
+function History({ bundle, now, canLog, onChanged }: { bundle: LeadBundle; now: Date; canLog: boolean; onChanged: () => void }) {
+  // A Zoom call saved without an outcome yet.
+  const [logging, setLogging] = React.useState<{ callId: string; durationSec: number | null } | null>(null)
   const events: Event[] = [
     ...bundle.calls.map<Event>((c) => ({
       kind: "call",
       at: c.started_at,
       id: `c-${c.id}`,
-      tone: OUTCOME_TONE[c.outcome],
-      icon: OUTCOME_ICON[c.outcome] ?? <PhoneIcon />,
-      title: OUTCOME_LABEL[c.outcome],
+      tone: c.outcome ? OUTCOME_TONE[c.outcome] : "warning",
+      icon: (c.outcome && OUTCOME_ICON[c.outcome]) ?? <PhoneIcon />,
+      title: c.outcome ? OUTCOME_LABEL[c.outcome] : "Zoom call · outcome not logged",
       meta: dots([
         `${formatDay(c.started_at, now)}, ${formatClock(c.started_at)} ET`,
         c.user && <Person name={c.user.full_name} avatarPath={c.user.avatar_path} />,
         c.duration_sec ? formatDuration(c.duration_sec) : null,
+        c.source !== "crm" && c.outcome ? "Zoom" : null,
         c.stage_after && c.stage_before !== c.stage_after ? `→ ${stageLabel(c.stage_after)}` : null,
       ]),
       note: c.note ?? undefined,
+      actions:
+        (!c.outcome && canLog) || c.recording_url ? (
+          <>
+            {!c.outcome && canLog && (
+              <Button variant="soft" tone="warning" size="sm" onClick={() => setLogging({ callId: c.id, durationSec: c.duration_sec })}>
+                <NotebookPenIcon /> Log outcome
+              </Button>
+            )}
+            {c.recording_url && (
+              <Button asChild variant="soft" tone="neutral" size="sm">
+                <a href={`/api/zoom/recording/${c.id}`} target="_blank" rel="noreferrer">
+                  <PlayIcon /> Play recording
+                </a>
+              </Button>
+            )}
+          </>
+        ) : null,
     })),
     // Stage changes caused by a call are already shown on the call.
     ...bundle.history
@@ -545,10 +572,21 @@ function History({ bundle, now }: { bundle: LeadBundle; now: Date }) {
   }
 
   return (
-    <Timeline data-testid="lead-history">
-      {events.map((e) => (
-        <TimelineItem key={e.id} tone={e.tone} icon={e.icon} title={e.title} meta={e.meta} note={e.kind === "call" ? e.note : undefined} />
-      ))}
-    </Timeline>
+    <>
+      <Timeline data-testid="lead-history">
+        {events.map((e) => (
+          <TimelineItem key={e.id} tone={e.tone} icon={e.icon} title={e.title} meta={e.meta} note={e.kind === "call" ? e.note : undefined}>
+            {e.kind === "call" && e.actions}
+          </TimelineItem>
+        ))}
+      </Timeline>
+      <LogCallDialog
+        lead={logging ? bundle.lead : null}
+        callId={logging?.callId}
+        callSummary={logging ? `${logging.durationSec ? formatDuration(logging.durationSec) : "The"} call is saved from Zoom.` : undefined}
+        onOpenChange={(o) => !o && setLogging(null)}
+        onDone={onChanged}
+      />
+    </>
   )
 }

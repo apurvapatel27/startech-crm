@@ -9,6 +9,11 @@
 //   SUPABASE_ORG_ID        optional; defaults to your first Supabase organization
 //   GOOGLE_SERVICE_ACCOUNT_KEY_FILE  optional; path to the Google service account's JSON key
 //                          (Settings > Integrations > Google Sheets needs it)
+//   ZOOM_WEBHOOK_SECRET_TOKEN  optional; the Zoom Marketplace app's Secret Token (generated if
+//                          missing, then replaced once the app exists)
+//   ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET  optional; the Zoom Server-to-Server
+//                          OAuth app (names CRM users on webhook calls, plays webhook recordings)
+//   NEXT_PUBLIC_ZOOM_CALLER_ID  optional; the Zoom Phone number calls show
 //
 // For each environment it:
 //   1. creates (or reuses) a Supabase project and reads its API keys
@@ -277,6 +282,14 @@ for (const target of targets) {
 
   const syncSecret = saved.SHEET_SYNC_SECRET || secret(32)
   const googleKey = GOOGLE_KEY_FILE ? Buffer.from(readFileSync(GOOGLE_KEY_FILE, "utf8").trim()).toString("base64") : saved.GOOGLE_SERVICE_ACCOUNT_KEY
+  // Zoom: .env.deploy wins, then what this environment had. The webhook secret is generated
+  // until the Marketplace app's Secret Token is put in .env.deploy.
+  const zoom = Object.fromEntries(
+    ["ZOOM_WEBHOOK_SECRET_TOKEN", "ZOOM_ACCOUNT_ID", "ZOOM_CLIENT_ID", "ZOOM_CLIENT_SECRET", "NEXT_PUBLIC_ZOOM_CALLER_ID"]
+      .map((k) => [k, process.env[k]?.trim() || saved[k]])
+      .filter(([, v]) => v),
+  )
+  zoom.ZOOM_WEBHOOK_SECRET_TOKEN ??= secret(24)
   const project = await vercelProject(names.vercel)
   await setVercelEnv(project, {
     NEXT_PUBLIC_SUPABASE_URL: env.url,
@@ -284,6 +297,7 @@ for (const target of targets) {
     SUPABASE_SECRET_KEY: env.secret,
     SHEET_SYNC_SECRET: syncSecret,
     ...(googleKey ? { GOOGLE_SERVICE_ACCOUNT_KEY: googleKey } : {}),
+    ...zoom,
   })
   const deployment = deploy(project)
   const siteUrl = await productionUrl(project, deployment)
@@ -310,6 +324,7 @@ for (const target of targets) {
       `ADMIN_PASSWORD=${adminPassword}`,
       `SHEET_SYNC_SECRET=${syncSecret}`,
       ...(googleKey ? [`GOOGLE_SERVICE_ACCOUNT_KEY=${googleKey}`] : []),
+      ...Object.entries(zoom).map(([k, v]) => `${k}=${v}`),
       "",
     ].join("\n"),
   )

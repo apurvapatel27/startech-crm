@@ -1,6 +1,23 @@
 import { test, type Page } from "@playwright/test";
 
+import { ZOOM_EMBED_URL } from "../../src/lib/zoom/embed";
 import { adminClient, authFile, state, USERS, type TestRole } from "./helpers";
+
+/** A Zoom call on Alpha that's saved, has a recording and waits for its outcome. */
+async function seedZoomCall() {
+  const db = adminClient();
+  await db.from("calls").delete().eq("zoom_call_id", "e2e-shot");
+  const { error } = await db.from("calls").insert({
+    lead_id: state().leads.alpha,
+    user_id: state().users.career_advisor,
+    started_at: new Date(Date.now() - 20 * 60_000).toISOString(),
+    duration_sec: 125,
+    zoom_call_id: "e2e-shot",
+    recording_url: "https://zoom.us/recording/play/e2e-shot",
+    source: "zoom",
+  });
+  if (error) throw error;
+}
 
 /** A connected sheet with a few runs, straight in the database (no Google needed to look at it). */
 async function seedSheetSync() {
@@ -160,6 +177,34 @@ const SCREENS: {
         .click();
       await page.getByRole("menuitem", { name: "Edit details" }).click();
       await page.getByLabel("Email").waitFor();
+    },
+  },
+  {
+    name: "zoom-phone",
+    role: "career_advisor",
+    path: () => "/calls",
+    prepare: async (page) => {
+      // Zoom's sign-in page can't load in tests; a plain stand-in fills the frame.
+      await page.route(`${ZOOM_EMBED_URL}**`, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><body style="font:14px system-ui;display:grid;place-items:center;height:90vh;margin:0;color:#555">Zoom Phone (test stand-in)<script>parent.postMessage({type:"onZoomPhoneIframeApiReady"},"*")</script>`,
+        }),
+      );
+      await page.getByTestId("zoom-phone-toggle").click();
+      await page.getByRole("button", { name: "Start Zoom Phone" }).click();
+      await page.getByTestId("zoom-banner").waitFor();
+      await page.locator('[data-zoom-phone][data-status="ready"]').waitFor();
+    },
+  },
+  {
+    name: "zoom-pending",
+    role: "career_advisor",
+    path: () => `/leads/${state().leads.alpha}`,
+    seed: seedZoomCall,
+    prepare: async (page) => {
+      await page.getByRole("tab", { name: /history/i }).click();
+      await page.getByRole("button", { name: "Log outcome" }).waitFor();
     },
   },
   { name: "profile", role: "profile_me", path: () => "/profile" },

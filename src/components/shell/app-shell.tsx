@@ -19,7 +19,8 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { ROLE_LABEL } from "@/lib/roles"
+import { ZoomPhoneProvider } from "@/components/zoom/zoom-phone"
+import { allowed, ROLE_LABEL } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { AccountMenuItems } from "./account-menu"
 import { Logo } from "./logo"
@@ -58,6 +59,10 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  // People who make calls get the docked Zoom phone on every page.
+  const hasPhone = allowed(user.role, "logCalls")
+  const Phone = hasPhone ? ZoomPhoneProvider : React.Fragment
+
   const toggleMenu = () => {
     if (window.matchMedia("(min-width: 1200px)").matches) setCollapsed((c) => !c)
     else setMobileOpen(true)
@@ -65,78 +70,78 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
 
   return (
     <UserProvider user={user}>
-      <div className="min-h-dvh">
-        <header className="fixed inset-x-0 top-0 z-40 flex h-topbar items-center bg-topbar px-2 text-topbar-foreground sm:px-4 lg:px-0">
-          <div className="hidden h-full w-sidebar shrink-0 items-center px-6 lg:flex">
-            <Logo href="/" />
-          </div>
-          <div className="flex flex-1 items-center gap-1 lg:px-4">
-            <Button variant="ghost" size="icon-lg" className={barButton} onClick={toggleMenu} aria-label="Open menu">
-              <MenuIcon className="size-5" strokeWidth={1.5} />
-            </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  className={cn(barButton, "hidden sm:inline-flex")}
-                  aria-label="Search leads"
-                  onClick={() => setSearchOpen(true)}
-                >
-                  <SearchIcon className="size-5" strokeWidth={1.5} />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                Search leads <kbd className="ml-1 rounded-sm bg-topbar-foreground/15 px-1">/</kbd>
-              </TooltipContent>
-            </Tooltip>
-
-            <div className="flex flex-1 justify-center lg:hidden">
-              <Logo href="/" className="text-base" />
-            </div>
-            <div className="hidden flex-1 lg:block" />
-
-            {/* sm and up: icons in the bar */}
-            <div className="hidden items-center gap-2 sm:flex">
-              <ThemeToggle size="icon-lg" className={barButton} />
-              <ProfileMenu />
-            </div>
-            {/* Phones: everything in one overflow menu (DESIGN.md §15) */}
-            <MobileOverflow onSearch={() => setSearchOpen(true)} />
-          </div>
-        </header>
-
-        <aside
-          className={cn(
-            "fixed top-topbar bottom-0 left-0 z-30 hidden w-sidebar bg-sidebar shadow-sidebar",
-            !collapsed && "lg:block",
-          )}
-        >
-          <SidebarContent callsDue={callsDue} />
-        </aside>
-
-        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent side="left" showCloseButton={false} className="lg:hidden">
-            <SheetTitle className="sr-only">Menu</SheetTitle>
-            <SheetDescription className="sr-only">Main navigation</SheetDescription>
-            <div className="flex h-topbar shrink-0 items-center px-6 text-primary-fg">
+      <Phone>
+        <div className="min-h-dvh">
+          <header className="fixed inset-x-0 top-0 z-40 flex h-topbar items-center bg-topbar px-2 text-topbar-foreground sm:px-4 lg:px-0">
+            <div className="hidden h-full w-sidebar shrink-0 items-center px-6 lg:flex">
               <Logo href="/" />
             </div>
-            <div className="min-h-0 flex-1">
-              <SidebarContent callsDue={callsDue} onNavigate={() => setMobileOpen(false)} />
+            <div className="flex flex-1 items-center gap-1 lg:px-4">
+              <Button variant="ghost" size="icon-lg" className={barButton} onClick={toggleMenu} aria-label="Open menu">
+                <MenuIcon className="size-5" strokeWidth={1.5} />
+              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    className={cn(barButton, "hidden sm:inline-flex")}
+                    aria-label="Search leads"
+                    onClick={() => setSearchOpen(true)}
+                  >
+                    <SearchIcon className="size-5" strokeWidth={1.5} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Search leads <kbd className="ml-1 rounded-sm bg-topbar-foreground/15 px-1">/</kbd>
+                </TooltipContent>
+              </Tooltip>
+
+              <div className="flex flex-1 justify-center lg:hidden">
+                <Logo href="/" className="text-base" />
+              </div>
+              <div className="hidden flex-1 lg:block" />
+
+              {/* sm and up: icons in the bar */}
+              <div className="hidden items-center gap-2 sm:flex">
+                <ThemeToggle size="icon-lg" className={barButton} />
+                <ProfileMenu />
+              </div>
+              {/* Phones: everything in one overflow menu (DESIGN.md §15) */}
+              <MobileOverflow onSearch={() => setSearchOpen(true)} />
             </div>
-          </SheetContent>
-        </Sheet>
+          </header>
 
-        <main className={cn("pt-topbar", !collapsed && "lg:pl-sidebar")}>
-          <div className="mx-auto w-full max-w-content px-4 py-5 sm:px-6 sm:py-6">{children}</div>
-        </main>
+          <aside
+            className={cn("fixed top-topbar bottom-0 left-0 z-30 hidden w-sidebar bg-sidebar shadow-sidebar", !collapsed && "lg:block")}
+          >
+            <SidebarContent callsDue={callsDue} />
+          </aside>
 
-        <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
-        <React.Suspense>
-          <LeadDrawer />
-        </React.Suspense>
-      </div>
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetContent side="left" showCloseButton={false} className="lg:hidden">
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SheetDescription className="sr-only">Main navigation</SheetDescription>
+              <div className="flex h-topbar shrink-0 items-center px-6 text-primary-fg">
+                <Logo href="/" />
+              </div>
+              <div className="min-h-0 flex-1">
+                <SidebarContent callsDue={callsDue} onNavigate={() => setMobileOpen(false)} />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <main className={cn("pt-topbar", !collapsed && "lg:pl-sidebar")}>
+            {/* Room at the bottom so the docked phone never covers the last row. */}
+            <div className={cn("mx-auto w-full max-w-content px-4 py-5 sm:px-6 sm:py-6", hasPhone && "pb-20 sm:pb-20")}>{children}</div>
+          </main>
+
+          <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+          <React.Suspense>
+            <LeadDrawer />
+          </React.Suspense>
+        </div>
+      </Phone>
     </UserProvider>
   )
 }

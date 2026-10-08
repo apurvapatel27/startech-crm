@@ -129,14 +129,18 @@ export type CallRow = {
   direction: "outbound" | "inbound"
   started_at: string
   duration_sec: number | null
-  outcome: CallOutcome
+  /** Empty while a Zoom call waits for its outcome. */
+  outcome: CallOutcome | null
   note: string | null
   stage_before: LeadStage | null
   stage_after: LeadStage | null
   follow_up_at: string | null
   zoom_call_id: string | null
+  zoom_alt_id: string | null
   recording_url: string | null
   summary: string | null
+  /** crm: logged by hand; zoom: placed from the CRM; zoom_webhook: made outside the CRM. */
+  source: "crm" | "zoom" | "zoom_webhook"
   created_at: string
 }
 
@@ -308,7 +312,7 @@ export type Database = {
       >
       calls: Table<
         CallRow,
-        "lead_id" | "outcome",
+        "lead_id",
         [Rel<"calls_lead_id_fkey", "lead_id", "leads">, Rel<"calls_user_id_fkey", "user_id", "profiles">]
       >
       stage_history: Table<
@@ -347,9 +351,16 @@ export type Database = {
           p_note?: string | null
           p_follow_up_at?: string | null
           p_duration_sec?: number | null
+          p_call_id?: string | null
         }
         Returns: LogCallResult
       }
+      record_zoom_call: {
+        Args: { p_lead_id: string; p_zoom_call_id: string; p_started_at: string; p_duration_sec: number | null; p_direction?: string }
+        Returns: { call_id: string; outcome: CallOutcome | null }[]
+      }
+      set_call_recording: { Args: { p_zoom_call_id: string; p_url: string }; Returns: boolean }
+      zoom_webhook_call: { Args: { p: Json }; Returns: string | null }
       change_stage: { Args: { p_lead_ids: string[]; p_stage: LeadStage; p_source?: string }; Returns: number }
       assign_leads: { Args: { p_lead_ids: string[]; p_owner_id: string | null }; Returns: number }
       auto_assign: {

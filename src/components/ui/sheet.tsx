@@ -4,7 +4,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { XIcon } from "lucide-react"
 
-import { cn } from "@/lib/utils"
+import { cn, insideZoomPhone } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -43,6 +43,7 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "right" | "left" | "bottom"
@@ -63,6 +64,10 @@ function SheetContent({
           className
         )}
         {...props}
+        onInteractOutside={(e) => {
+          if (insideZoomPhone(e)) e.preventDefault()
+          onInteractOutside?.(e)
+        }}
       >
         {children}
         {showCloseButton && (

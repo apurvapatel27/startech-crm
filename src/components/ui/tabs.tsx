@@ -20,7 +20,8 @@ function Tabs({
 
 // line    — reference text tabs: 48px, muted text, 2px brand underline on the active tab
 // segment — reference calendar "Month / Week / Day" switch: bordered pill group, active = solid primary
-const tabsListVariants = cva("group/tabs-list flex max-w-full items-center overflow-x-auto", {
+// shrink-0: a scrolling row can otherwise be squeezed to nothing in a full-height flex column.
+const tabsListVariants = cva("group/tabs-list flex max-w-full shrink-0 items-center overflow-x-auto", {
   variants: {
     variant: {
       line: "w-full gap-0 border-b",

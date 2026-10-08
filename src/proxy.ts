@@ -12,8 +12,9 @@ import { areaForPath, can, homeFor, settingsHomeFor } from "@/lib/roles"
 // 5. shows "No access" (HTTP 403) when the role can't use the page.
 // Pages and Server Functions check again, and RLS is the final guard in the database.
 
-// The sheet sync endpoint is called by the database schedule with its own secret, not a session.
-const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/auth/", "/api/sheets/sync"]
+// The sheet sync endpoint (called by the database schedule) and the Zoom webhook check their
+// own secret or signature instead of a session.
+const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/auth/", "/api/sheets/sync", "/api/zoom/webhook"]
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl

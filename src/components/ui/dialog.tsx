@@ -4,7 +4,7 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { XIcon } from "lucide-react"
 
-import { cn } from "@/lib/utils"
+import { cn, insideZoomPhone } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -42,6 +42,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -60,6 +61,10 @@ function DialogContent({
           className
         )}
         {...props}
+        onInteractOutside={(e) => {
+          if (insideZoomPhone(e)) e.preventDefault()
+          onInteractOutside?.(e)
+        }}
       >
         <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-input sm:hidden" />
         {children}

@@ -41,6 +41,7 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { CallButton } from "@/components/zoom/call-button"
 import { assignLeads, autoAssign, changeStage, deleteLeads } from "@/app/(app)/leads/actions"
 import type { LeadRow } from "@/lib/database.types"
 import { formatDay, followUpLabel } from "@/lib/format"
@@ -351,7 +352,12 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap tabular">{formatPhone(lead.phone_e164) || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap tabular">
+                        <div className="flex items-center gap-2">
+                          {formatPhone(lead.phone_e164) || "—"}
+                          <CallButton lead={lead} className="size-7" />
+                        </div>
+                      </TableCell>
                       <TableCell className="text-center">
                         <LinkedInLink url={lead.linkedin_url} name={lead.full_name} />
                       </TableCell>
@@ -398,6 +404,7 @@ export function LeadsTable({ rows, total, filters, vendors, callers, unassignedC
                     </span>
                   </button>
                   <LinkedInLink url={lead.linkedin_url} name={lead.full_name} className="mt-1.5 shrink-0" />
+                  <CallButton lead={lead} className="mt-0.5 shrink-0" />
                 </li>
               ))}
             </ul>

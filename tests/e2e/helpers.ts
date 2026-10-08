@@ -93,6 +93,10 @@ export async function cleanUp(admin: SupabaseClient) {
     if (files?.length) await admin.storage.from("profile-images").remove(files.map((f) => `${id}/${f.name}`))
   }
   await admin.from("sheet_syncs").delete().like("list_name", "E2E %")
+  // Calls Zoom's webhook logged on test leads have no user to clean up by.
+  const { data: leads } = await admin.from("leads").select("id").like("full_name", "E2E %")
+  const leadIds = (leads ?? []).map((l) => l.id)
+  if (leadIds.length) await admin.from("audit_log").delete().eq("entity", "call").in("details->>lead_id", leadIds)
   await admin.from("leads").delete().like("full_name", "E2E %")
   if (ids.length) await admin.from("import_batches").delete().in("imported_by", ids)
   await admin.from("vendors").delete().like("name", "E2E %")

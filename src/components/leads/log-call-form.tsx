@@ -22,6 +22,8 @@ export type LogCallLead = { id: string; full_name: string; timezone: string | nu
 type LogCallFormProps = {
   lead: LogCallLead
   initialOutcome?: CallOutcome
+  /** Completes a Zoom call that's already saved (its length came from Zoom). */
+  callId?: string
   onDone?: (result: LogCallResult) => void
   onCancel?: () => void
 }
@@ -38,7 +40,7 @@ export function announceCall(name: string, r: LogCallResult) {
 }
 
 // DESIGN.md §16 "Lead detail drawer": outcome chips, note, follow-up date, primary Save.
-export function LogCallForm({ lead, initialOutcome, onDone, onCancel }: LogCallFormProps) {
+export function LogCallForm({ lead, initialOutcome, callId, onDone, onCancel }: LogCallFormProps) {
   const [outcome, setOutcome] = React.useState<CallOutcome | null>(initialOutcome ?? null)
   const [note, setNote] = React.useState("")
   const [followUp, setFollowUp] = React.useState("")
@@ -62,6 +64,7 @@ export function LogCallForm({ lead, initialOutcome, onDone, onCancel }: LogCallF
         note,
         followUpAt,
         durationSec: minutes ? Math.round(Number(minutes) * 60) : null,
+        callId: callId ?? null,
       })
       if (!res.ok) {
         setError(res.error)
@@ -127,15 +130,17 @@ export function LogCallForm({ lead, initialOutcome, onDone, onCancel }: LogCallF
         />
       </Field>
 
-      <Field label="Call length (minutes)" htmlFor={`mins-${lead.id}`} optional className="max-w-48">
-        <Input
-          id={`mins-${lead.id}`}
-          inputMode="decimal"
-          value={minutes}
-          onChange={(e) => setMinutes(e.target.value.replace(/[^0-9.]/g, ""))}
-          placeholder="e.g. 5"
-        />
-      </Field>
+      {!callId && (
+        <Field label="Call length (minutes)" htmlFor={`mins-${lead.id}`} optional className="max-w-48">
+          <Input
+            id={`mins-${lead.id}`}
+            inputMode="decimal"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value.replace(/[^0-9.]/g, ""))}
+            placeholder="e.g. 5"
+          />
+        </Field>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive-fg">

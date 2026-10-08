@@ -1,10 +1,11 @@
 "use client"
 
-import { ClockIcon, MoonIcon, PhoneIcon, NotebookPenIcon } from "lucide-react"
+import { ClockIcon, MoonIcon, NotebookPenIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { CallButton } from "@/components/zoom/call-button"
 import type { CallOutcome, QueueRow as QueueLead } from "@/lib/database.types"
 import { dueLabel, formatClock, zoneLabel } from "@/lib/format"
 import { OUTCOME_LABEL, OUTCOME_TONE, QUICK_OUTCOMES } from "@/lib/outcomes"
@@ -18,7 +19,7 @@ import { StageBadge } from "./stage-badge"
 export type QueueRowLead = Pick<
   QueueLead,
   "id" | "full_name" | "phone_e164" | "university" | "visa_status" | "timezone" | "stage" | "attempts" | "next_follow_up_at"
-> & { owner_name?: string | null; linkedin_url?: string | null }
+> & { owner_name?: string | null; linkedin_url?: string | null; dnc?: boolean }
 
 type QueueRowProps = {
   rank: number
@@ -96,13 +97,7 @@ export function QueueRow({ rank, lead, now, showOwner, onOutcome, onOpen, onLogC
               <TooltipContent>Log call with a note</TooltipContent>
             </Tooltip>
           )}
-          {lead.phone_e164 && (
-            <Button asChild variant="soft" tone="primary" size="icon" aria-label={`Call ${lead.full_name}`}>
-              <a href={`tel:${lead.phone_e164}`}>
-                <PhoneIcon />
-              </a>
-            </Button>
-          )}
+          <CallButton lead={{ ...lead, dnc: lead.dnc ?? false }} />
         </div>
       </div>
       {(onOutcome || due || lead.linkedin_url) && (

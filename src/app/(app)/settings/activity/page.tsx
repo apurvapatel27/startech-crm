@@ -97,6 +97,8 @@ function describe(e: Entry) {
       return `Deleted lead ${who}`
     case "call.log":
       return `Logged a call: ${(text(d, "outcome") ?? "").replace(/_/g, " ")}`
+    case "call.zoom":
+      return text(d, "source") === "zoom_webhook" ? "Zoom logged a call made outside the CRM" : "Made a call with Zoom Phone"
     case "import.start":
       return `Started importing ${text(d, "file")}`
     case "import.complete":

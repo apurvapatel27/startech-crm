@@ -36,6 +36,8 @@ const logCallInput = z.object({
   note: z.string().max(5000).optional(),
   followUpAt: z.string().datetime({ offset: true }).nullish(),
   durationSec: z.number().int().min(0).max(6 * 3600).nullish(),
+  /** A Zoom call already saved for this lead, waiting for its outcome. */
+  callId: uuid.nullish(),
 })
 
 export async function logCall(input: z.input<typeof logCallInput>): Promise<Result<LogCallResult>> {
@@ -50,6 +52,7 @@ export async function logCall(input: z.input<typeof logCallInput>): Promise<Resu
         p_note: v.note?.trim() || null,
         p_follow_up_at: v.followUpAt ?? null,
         p_duration_sec: v.durationSec ?? null,
+        p_call_id: v.callId ?? null,
       }),
     )
     refresh()

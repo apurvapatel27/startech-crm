@@ -525,3 +525,105 @@ describe("google sheet sync", () => {
     assert.equal(n, 2);
   });
 });
+
+describe("zoom phone calls", () => {
+  let lead, other;
+  before(async () => {
+    [{ id: lead }] = await sys(`insert into public.leads (full_name, phone_e164, owner_id, imported_by) values ('Zoom Lead', $1, $2, $3) returning id`, [phone(901), U.advA, U.leadgen]);
+    [{ id: other }] = await sys(`insert into public.leads (full_name, phone_e164, owner_id, imported_by) values ('Zoom Other', $1, $2, $3) returning id`, [phone(902), U.advB, U.leadgen]);
+  });
+
+  test("an advisor saves a Zoom call on their lead, then logs its outcome on the same row", async () => {
+    const zid = `zc-${tag}-1`;
+    const [saved] = await as(U.advA, `select * from public.record_zoom_call($1, $2, now() - interval '3 minutes', 125)`, [lead, zid]);
+    assert.equal(saved.outcome, null);
+    // Saving again (the log-completed event) returns the same row.
+    const [again] = await as(U.advA, `select * from public.record_zoom_call($1, $2, now(), 130)`, [lead, zid]);
+    assert.equal(again.call_id, saved.call_id);
+
+    const [{ log_call: r }] = await as(U.advA, `select public.log_call($1, 'interested', 'Zoom call', null, null, $2)`, [lead, saved.call_id]);
+    assert.equal(r.call_id, saved.call_id);
+    const rows = await sys(`select outcome, duration_sec, source, user_id, stage_after from public.calls where zoom_call_id = $1`, [zid]);
+    assert.deepEqual(rows, [{ outcome: "interested", duration_sec: 125, source: "zoom", user_id: U.advA, stage_after: "interested" }]);
+    const audit = await sys(`select action from public.audit_log where entity_id = $1 order by id`, [saved.call_id]);
+    assert.deepEqual(audit.map((a) => a.action), ["call.zoom", "call.log"]);
+
+    // A logged call can't be logged again or rewritten.
+    await assert.rejects(as(U.advA, `select public.log_call($1, 'no_answer', null, null, null, $2)`, [lead, saved.call_id]), /already has an outcome/);
+    assert.equal((await as(U.advA, `update public.calls set outcome = 'busy' where id = $1 returning id`, [saved.call_id])).length, 0);
+  });
+
+  test("an advisor can't save calls on someone else's lead or change what Zoom recorded", async () => {
+    await assert.rejects(as(U.advA, `select * from public.record_zoom_call($1, $2, now(), 10)`, [other, `zc-${tag}-x`]), /row-level security/);
+    await assert.rejects(as(U.leadgen, `select * from public.record_zoom_call($1, $2, now(), 10)`, [lead, `zc-${tag}-y`]), /cannot log calls/);
+    const [saved] = await as(U.advA, `select * from public.record_zoom_call($1, $2, now(), 40)`, [lead, `zc-${tag}-2`]);
+    await assert.rejects(as(U.advA, `update public.calls set started_at = now() - interval '1 day' where id = $1`, [saved.call_id]), /Only the outcome/);
+  });
+
+  test("webhook calls match the lead by phone, and the owner logs the outcome", async () => {
+    const [{ zoom_webhook_call: id }] = await asService(`select public.zoom_webhook_call($1)`, [
+      { zoom_call_id: `zc-${tag}-3`, phone: phone(901), user_id: null, direction: "outbound", started_at: new Date(Date.now() - 3600_000).toISOString(), duration_sec: 61 },
+    ]);
+    assert.ok(id);
+    const [unknown] = await asService(`select public.zoom_webhook_call($1)`, [{ zoom_call_id: `zc-${tag}-4`, phone: "+16175559999" }]);
+    assert.equal(unknown.zoom_webhook_call, null);
+    // The recording arrives later on the same call.
+    await asService(`select public.zoom_webhook_call($1)`, [{ zoom_call_id: `zc-${tag}-3`, phone: phone(901), recording_url: "https://zoom.us/v2/phone/recording/download/abc" }]);
+    const [row] = await sys(`select user_id, duration_sec, recording_url, source from public.calls where id = $1`, [id]);
+    assert.deepEqual(row, { user_id: null, duration_sec: 61, recording_url: "https://zoom.us/v2/phone/recording/download/abc", source: "zoom_webhook" });
+
+    // Visible to the lead's owner, who completes it; not to the other advisor.
+    assert.equal((await as(U.advB, `select id from public.calls where id = $1`, [id])).length, 0);
+    await as(U.advA, `select public.log_call($1, 'voicemail', null, null, null, $2)`, [lead, id]);
+    const [done] = await sys(`select outcome, user_id from public.calls where id = $1`, [id]);
+    assert.deepEqual(done, { outcome: "voicemail", user_id: U.advA });
+
+    await assert.rejects(as(U.admin, `select public.zoom_webhook_call($1)`, [{ zoom_call_id: "x", phone: phone(901) }]), /permission denied/);
+  });
+
+  test("a webhook for a call the CRM already saved updates that row instead of adding one", async () => {
+    const [{ id: third }] = await sys(`insert into public.leads (full_name, phone_e164, owner_id, imported_by) values ('Zoom Third', $1, $2, $3) returning id`, [phone(903), U.advA, U.leadgen]);
+    const started = new Date(Date.now() - 5 * 60_000);
+    const [saved] = await as(U.advA, `select * from public.record_zoom_call($1, $2, $3, null)`, [third, `zc-${tag}-emb`, started.toISOString()]);
+    // Zoom's webhook uses its own call ID and a start time a few seconds off.
+    const hook = { zoom_call_id: `zc-${tag}-hook`, phone: phone(903), direction: "outbound", started_at: new Date(started.getTime() + 20_000).toISOString(), duration_sec: 95 };
+    const [{ zoom_webhook_call: id }] = await asService(`select public.zoom_webhook_call($1)`, [hook]);
+    assert.equal(id, saved.call_id);
+    const [{ zoom_webhook_call: again }] = await asService(`select public.zoom_webhook_call($1)`, [{ ...hook, duration_sec: null, recording_url: "https://zoom.us/v2/phone/recording/download/def" }]);
+    assert.equal(again, saved.call_id);
+    const rows = await sys(`select duration_sec, recording_url, source from public.calls where lead_id = $1`, [third]);
+    assert.deepEqual(rows, [{ duration_sec: 95, recording_url: "https://zoom.us/v2/phone/recording/download/def", source: "zoom" }]);
+
+    // A call ten minutes later is a different call.
+    const later = { ...hook, zoom_call_id: `zc-${tag}-hook2`, started_at: new Date(started.getTime() + 10 * 60_000).toISOString() };
+    const [{ zoom_webhook_call: other }] = await asService(`select public.zoom_webhook_call($1)`, [later]);
+    assert.notEqual(other, saved.call_id);
+    assert.equal((await sys(`select count(*)::int as n from public.calls where lead_id = $1`, [third]))[0].n, 2);
+
+    // A quick redial: two CRM calls a minute apart each get their own webhook call.
+    const t0 = Date.now() - 30 * 60_000;
+    const [a] = await as(U.advA, `select * from public.record_zoom_call($1, $2, $3, 0)`, [third, `zc-${tag}-ra`, new Date(t0).toISOString()]);
+    const [b] = await as(U.advA, `select * from public.record_zoom_call($1, $2, $3, 0)`, [third, `zc-${tag}-rb`, new Date(t0 + 60_000).toISOString()]);
+    const send = (zid, at) => asService(`select public.zoom_webhook_call($1)`, [{ zoom_call_id: zid, phone: phone(903), started_at: new Date(at).toISOString(), duration_sec: 12 }]);
+    const [[{ zoom_webhook_call: ha }], [{ zoom_webhook_call: hb }]] = [await send(`zc-${tag}-wa`, t0 + 3_000), await send(`zc-${tag}-wb`, t0 + 62_000)];
+    assert.deepEqual([ha, hb], [a.call_id, b.call_id]);
+    // The advisor can't move the webhook's ID to another call.
+    await assert.rejects(as(U.advA, `update public.calls set zoom_alt_id = null where id = $1`, [a.call_id]), /Only the outcome/);
+  });
+
+  test("recording links: Zoom only, and only on your own call", async () => {
+    const zid = `zc-${tag}-5`;
+    await as(U.advA, `select * from public.record_zoom_call($1, $2, now(), 30)`, [lead, zid]);
+    await assert.rejects(as(U.advA, `select public.set_call_recording($1, 'https://evil.example/x')`, [zid]), /Not a Zoom recording link/);
+    const [{ set_call_recording: mine }] = await as(U.advA, `select public.set_call_recording($1, 'https://applications.zoom.us/rec/1')`, [zid]);
+    assert.equal(mine, true);
+    const [{ set_call_recording: theirs }] = await as(U.advB, `select public.set_call_recording($1, 'https://zoom.us/rec/2')`, [zid]);
+    assert.equal(theirs, false);
+  });
+
+  test("reports skip calls whose outcome isn't logged", async () => {
+    await as(U.advA, `select * from public.record_zoom_call($1, $2, now(), 5)`, [lead, `zc-${tag}-6`]);
+    const rows = await as(U.admin, `select * from public.report_outcomes(1)`);
+    assert.ok(rows.every((r) => r.outcome !== null));
+  });
+});

@@ -12,12 +12,14 @@ type TimelineItemProps = {
   meta?: React.ReactNode
   /** Optional call note, shown as a chat bubble. */
   note?: React.ReactNode
+  /** Actions under the entry (log an outcome, play a recording). */
+  children?: React.ReactNode
   className?: string
 }
 
 // DESIGN.md §8 "Timeline": a round soft icon on a vertical rail, an event chip with a 3px
 // left edge in the solid colour, and call notes as chat bubbles (20px radius, square top-left).
-export function TimelineItem({ tone = "primary", icon, title, meta, note, className }: TimelineItemProps) {
+export function TimelineItem({ tone = "primary", icon, title, meta, note, children, className }: TimelineItemProps) {
   const t = toneClasses[tone]
   return (
     <li className={cn("relative flex gap-3", className)}>
@@ -38,6 +40,7 @@ export function TimelineItem({ tone = "primary", icon, title, meta, note, classN
         {note && (
           <div className="mt-2 rounded-2xl rounded-tl-xs bg-muted px-4 py-3 text-sm text-foreground">{note}</div>
         )}
+        {children && <div className="mt-2 flex flex-wrap gap-2">{children}</div>}
       </div>
     </li>
   )
