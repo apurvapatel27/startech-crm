@@ -53,12 +53,12 @@ test.describe("My profile", () => {
 
   test("name and phone save; a bad phone is refused", async ({ page }) => {
     await page.goto("/profile")
-    await page.getByLabel("Phone").fill("12")
+    await page.getByRole("textbox", { name: /^Phone/ }).fill("12")
     await page.getByRole("button", { name: "Save changes" }).click()
     await expect(page.locator("form").getByRole("alert")).toContainText("Enter a valid phone number")
 
     await page.getByLabel("Display name").fill("E2E Profile Renamed")
-    await page.getByLabel("Phone").fill("617 555 0199")
+    await page.getByRole("textbox", { name: /^Phone/ }).fill("617 555 0199")
     await page.getByRole("button", { name: "Save changes" }).click()
     await expect(page.getByText("Profile saved")).toBeVisible()
     await expect(page.getByTestId("profile-name")).toHaveText("E2E Profile Renamed")

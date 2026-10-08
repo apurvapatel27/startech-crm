@@ -307,6 +307,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
         <section
           aria-label="Zoom Phone"
           aria-hidden={!open}
+          inert={!open}
           className={cn(
             "flex w-[360px] max-w-full flex-col overflow-hidden rounded-lg border bg-popover shadow-dialog",
             !open && "pointer-events-none invisible absolute right-0 bottom-0 opacity-0",
