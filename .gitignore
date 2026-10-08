@@ -57,3 +57,7 @@ tests/e2e/.results/
 
 # Provisioning logs
 .provision-*.log
+
+# Credentials and lead data that must never be committed
+/google-key.json
+/startech-leads-migration.csv
