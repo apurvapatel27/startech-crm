@@ -1,6 +1,10 @@
 // One-shot setup of the staging and production environments on free plans.
 //
-//   node scripts/provision.mjs [staging|production|all]      (default: all)
+//   node scripts/provision.mjs [staging|production|all] [--rotate-keys]     (default: all)
+//
+// --rotate-keys creates new Supabase publishable and secret keys and new app secrets (sheet sync,
+// generated Zoom webhook secret) and deploys with them. The old keys keep working until
+// scripts/retire-keys.mjs removes them, so the switch has no downtime.
 //
 // Reads .env.deploy (never committed):
 //   SUPABASE_ACCESS_TOKEN  supabase.com/dashboard/account/tokens
@@ -36,7 +40,8 @@ const ENVS = {
   production: { supabase: "startech-crm", vercel: "startech-crm" },
 }
 
-const which = process.argv[2] ?? "all"
+const ROTATE = process.argv.includes("--rotate-keys")
+const which = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "all"
 const targets = which === "all" ? ["staging", "production"] : [which]
 if (!targets.every((t) => t in ENVS)) {
   console.error("Usage: node scripts/provision.mjs [staging|production|all]")
@@ -130,15 +135,19 @@ async function supabaseProject(name, saved) {
     await sleep(6000)
   }
 
+  // The newest key of each type is the one in use (older ones wait for retire-keys.mjs).
   let keys = await sb("GET", `/v1/projects/${ref}/api-keys?reveal=true`)
-  let publishable = keys.find((k) => k.type === "publishable")
-  let secretKey = keys.find((k) => k.type === "secret")
-  if (!publishable) publishable = await sb("POST", `/v1/projects/${ref}/api-keys?reveal=true`, { type: "publishable", name: "default" })
-  if (!secretKey) secretKey = await sb("POST", `/v1/projects/${ref}/api-keys?reveal=true`, { type: "secret", name: "server" })
+  const newest = (type) => keys.filter((k) => k.type === type).sort((a, b) => (b.inserted_at ?? "").localeCompare(a.inserted_at ?? ""))[0]
+  let publishable = ROTATE ? null : newest("publishable")
+  let secretKey = ROTATE ? null : newest("secret")
+  const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "")
+  if (!publishable) publishable = await sb("POST", `/v1/projects/${ref}/api-keys?reveal=true`, { type: "publishable", name: `app_${stamp}` })
+  if (!secretKey) secretKey = await sb("POST", `/v1/projects/${ref}/api-keys?reveal=true`, { type: "secret", name: `server_${stamp}` })
   if (!secretKey.api_key || secretKey.api_key.includes("·")) {
     keys = await sb("GET", `/v1/projects/${ref}/api-keys?reveal=true`)
-    secretKey = keys.find((k) => k.type === "secret")
+    secretKey = keys.find((k) => k.id === secretKey.id)
   }
+  if (ROTATE) log("Created new publishable and secret keys")
   return { ref, url: `https://${ref}.supabase.co`, publishable: publishable.api_key, secret: secretKey.api_key, dbPass }
 }
 
@@ -280,13 +289,13 @@ for (const target of targets) {
   const env = await supabaseProject(names.supabase, saved)
   migrate(env.ref)
 
-  const syncSecret = saved.SHEET_SYNC_SECRET || secret(32)
+  const syncSecret = (!ROTATE && saved.SHEET_SYNC_SECRET) || secret(32)
   const googleKey = GOOGLE_KEY_FILE ? Buffer.from(readFileSync(GOOGLE_KEY_FILE, "utf8").trim()).toString("base64") : saved.GOOGLE_SERVICE_ACCOUNT_KEY
   // Zoom: .env.deploy wins, then what this environment had. The webhook secret is generated
   // until the Marketplace app's Secret Token is put in .env.deploy.
   const zoom = Object.fromEntries(
     ["ZOOM_WEBHOOK_SECRET_TOKEN", "ZOOM_ACCOUNT_ID", "ZOOM_CLIENT_ID", "ZOOM_CLIENT_SECRET", "NEXT_PUBLIC_ZOOM_CALLER_ID"]
-      .map((k) => [k, process.env[k]?.trim() || saved[k]])
+      .map((k) => [k, process.env[k]?.trim() || (ROTATE && k === "ZOOM_WEBHOOK_SECRET_TOKEN" ? undefined : saved[k])])
       .filter(([, v]) => v),
   )
   zoom.ZOOM_WEBHOOK_SECRET_TOKEN ??= secret(24)
