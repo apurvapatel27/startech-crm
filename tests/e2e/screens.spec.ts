@@ -121,7 +121,8 @@ async function seedSheetSync() {
 // ONLY=name1,name2 limits the run to some screens.
 const SCREENS: {
   name: string;
-  role: TestRole;
+  /** null: signed out. */
+  role: TestRole | null;
   path: () => string;
   seed?: () => Promise<void>;
   prepare?: (page: Page) => Promise<void>;
@@ -129,6 +130,14 @@ const SCREENS: {
   fullPage?: boolean;
 }[] = [
   { name: "styleguide", role: "admin", path: () => "/styleguide", fullPage: true },
+  { name: "login", role: null, path: () => "/login" },
+  { name: "dashboard", role: "sales_manager", path: () => "/dashboard" },
+  { name: "pipeline", role: "sales_manager", path: () => "/pipeline" },
+  { name: "import", role: "sales_manager", path: () => "/import" },
+  { name: "import-history", role: "sales_manager", path: () => "/import/history" },
+  { name: "reports", role: "sales_manager", path: () => "/reports" },
+  { name: "vendors", role: "admin", path: () => "/settings/vendors" },
+  { name: "users", role: "admin", path: () => "/settings/users" },
   {
     name: "integrations",
     role: "admin",
@@ -255,7 +264,7 @@ test.describe("Screenshots", () => {
     ] as const) {
       test(`${screen.name} ${width} ${mode}`, async ({ browser }) => {
         const context = await browser.newContext({
-          storageState: authFile(screen.role),
+          storageState: screen.role ? authFile(screen.role) : { cookies: [], origins: [] },
           viewport: { width, height },
           colorScheme: mode,
         });
