@@ -1,8 +1,9 @@
 // One-shot setup of the staging and production environments on free plans.
 //
-//   node scripts/provision.mjs [staging|production|all] [--rotate-keys]     (default: all)
+//   node scripts/provision.mjs [staging|production|all] [--rotate-keys | --rotate-secrets]   (default: all)
 //
-// --rotate-keys creates new Supabase publishable and secret keys and new app secrets (sheet sync,
+// --rotate-secrets makes new app secrets (sheet sync, generated Zoom webhook secret) and deploys.
+// --rotate-keys also creates new Supabase publishable and secret keys and new app secrets (sheet sync,
 // generated Zoom webhook secret) and deploys with them. The old keys keep working until
 // scripts/retire-keys.mjs removes them, so the switch has no downtime.
 //
@@ -33,6 +34,8 @@ import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 
+import pg from "pg"
+
 if (existsSync(".env.deploy")) process.loadEnvFile(".env.deploy")
 
 const ENVS = {
@@ -41,6 +44,7 @@ const ENVS = {
 }
 
 const ROTATE = process.argv.includes("--rotate-keys")
+const ROTATE_SECRETS = ROTATE || process.argv.includes("--rotate-secrets")
 const which = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "all"
 const targets = which === "all" ? ["staging", "production"] : [which]
 if (!targets.every((t) => t in ENVS)) {
@@ -151,10 +155,23 @@ async function supabaseProject(name, saved) {
   return { ref, url: `https://${ref}.supabase.co`, publishable: publishable.api_key, secret: secretKey.api_key, dbPass }
 }
 
+// With the database password saved, SQL goes straight to Postgres (through Supabase's pooler);
+// an access token limited to reading the database can still deploy. Otherwise it goes through
+// the Management API.
+const DB_URL = {}
+async function connectDatabase(env) {
+  if (!env.dbPass) return
+  const [pooler] = [await sb("GET", `/v1/projects/${env.ref}/config/database/pooler`)].flat()
+  if (!pooler?.db_host) return
+  DB_URL[env.ref] = `postgresql://postgres.${env.ref}:${encodeURIComponent(env.dbPass)}@${pooler.db_host}:5432/postgres`
+  log(`Database: direct connection through ${pooler.db_host}`)
+}
+
 function migrate(ref) {
-  execFileSync(process.execPath, ["scripts/db-migrate.mjs", "--api", ref], {
+  const url = DB_URL[ref]
+  execFileSync(process.execPath, url ? ["scripts/db-migrate.mjs"] : ["scripts/db-migrate.mjs", "--api", ref], {
     stdio: "inherit",
-    env: { ...process.env, SUPABASE_ACCESS_TOKEN: SB_TOKEN },
+    env: { ...process.env, SUPABASE_ACCESS_TOKEN: SB_TOKEN, ...(url ? { DATABASE_URL: url } : {}) },
   })
 }
 
@@ -167,7 +184,13 @@ async function configureAuth(ref, siteUrl) {
     mailer_otp_exp: 3600,
     security_update_password_require_reauthentication: false,
   }
-  await sb("PATCH", `/v1/projects/${ref}/config/auth`, base)
+  try {
+    await sb("PATCH", `/v1/projects/${ref}/config/auth`, base)
+  } catch (e) {
+    if (e.status !== 403) throw e
+    log("Auth: this access token can't change Auth settings; kept the ones set before")
+    return
+  }
   log("Auth: public sign-up off, site URL and redirect URLs set")
   try {
     await sb("PATCH", `/v1/projects/${ref}/config/auth`, {
@@ -185,7 +208,17 @@ async function configureAuth(ref, siteUrl) {
   }
 }
 
-const sql = (ref, query) => sb("POST", `/v1/projects/${ref}/database/query`, { query })
+async function sql(ref, query) {
+  if (!DB_URL[ref]) return sb("POST", `/v1/projects/${ref}/database/query`, { query })
+  const client = new pg.Client({ connectionString: DB_URL[ref], ssl: { rejectUnauthorized: false } })
+  await client.connect()
+  try {
+    const res = await client.query(query)
+    return (Array.isArray(res) ? res.at(-1) : res).rows
+  } finally {
+    await client.end()
+  }
+}
 const literal = (v) => `'${String(v).replace(/'/g, "''")}'`
 
 /** Supabase calls the sheet-sync route every 10 minutes. */
@@ -287,15 +320,16 @@ for (const target of targets) {
   console.log(`\n▶ ${target}`)
 
   const env = await supabaseProject(names.supabase, saved)
+  await connectDatabase(env)
   migrate(env.ref)
 
-  const syncSecret = (!ROTATE && saved.SHEET_SYNC_SECRET) || secret(32)
+  const syncSecret = (!ROTATE_SECRETS && saved.SHEET_SYNC_SECRET) || secret(32)
   const googleKey = GOOGLE_KEY_FILE ? Buffer.from(readFileSync(GOOGLE_KEY_FILE, "utf8").trim()).toString("base64") : saved.GOOGLE_SERVICE_ACCOUNT_KEY
   // Zoom: .env.deploy wins, then what this environment had. The webhook secret is generated
   // until the Marketplace app's Secret Token is put in .env.deploy.
   const zoom = Object.fromEntries(
     ["ZOOM_WEBHOOK_SECRET_TOKEN", "ZOOM_ACCOUNT_ID", "ZOOM_CLIENT_ID", "ZOOM_CLIENT_SECRET", "NEXT_PUBLIC_ZOOM_CALLER_ID"]
-      .map((k) => [k, process.env[k]?.trim() || (ROTATE && k === "ZOOM_WEBHOOK_SECRET_TOKEN" ? undefined : saved[k])])
+      .map((k) => [k, process.env[k]?.trim() || (ROTATE_SECRETS && k === "ZOOM_WEBHOOK_SECRET_TOKEN" ? undefined : saved[k])])
       .filter(([, v]) => v),
   )
   zoom.ZOOM_WEBHOOK_SECRET_TOKEN ??= secret(24)
