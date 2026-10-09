@@ -1,5 +1,5 @@
 // Tremor chartColors [v0.1.0], remapped to the StarTech design tokens (DESIGN.md §9).
-// Series order follows startechcareer.com: coral, teal, navy, gold, then violet and green.
+// Series order: coral (the theme accent), teal, ink, gold, then violet and green.
 
 export type ColorUtility = "bg" | "stroke" | "fill" | "text"
 
@@ -16,7 +16,7 @@ export const chartColors = {
     fill: "fill-chart-2",
     text: "text-chart-2",
   },
-  navy: {
+  ink: {
     bg: "bg-chart-3",
     stroke: "stroke-chart-3",
     fill: "fill-chart-3",

@@ -432,6 +432,16 @@ describe("my profile", () => {
     await assert.rejects(as(U.advA, `update public.profiles set phone = '555-0100' where id = $1`, [U.advA]), /phone_e164/);
   });
 
+  test("everyone saves their own theme, and only light, dark or system", async () => {
+    const audited = async () => (await sys(`select count(*)::int as n from public.audit_log where entity_id = $1`, [U.advA]))[0].n;
+    const before = await audited();
+    const rows = await as(U.advA, `update public.profiles set theme = 'dark' where id = $1 returning theme`, [U.advA]);
+    assert.deepEqual(rows, [{ theme: "dark" }]);
+    assert.equal((await as(U.advA, `update public.profiles set theme = 'dark' where id = $1 returning id`, [U.advB])).length, 0);
+    await assert.rejects(as(U.advA, `update public.profiles set theme = 'blue' where id = $1`, [U.advA]), /profiles_theme_valid/);
+    assert.equal(await audited(), before, "theme changes aren't audited");
+  });
+
   test("deactivated users can't edit their profile", async () => {
     assert.equal((await as(U.gone, `update public.profiles set full_name = 'x' where id = $1 returning id`, [U.gone])).length, 0);
   });

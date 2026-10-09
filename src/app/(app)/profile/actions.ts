@@ -37,6 +37,19 @@ export async function updateMyProfile(input: z.input<typeof detailsInput>): Prom
   })
 }
 
+const themeInput = z.enum(["light", "dark", "system"])
+
+/** Saves the top-bar theme choice so it follows the user to other browsers. No refresh: the page already shows it. */
+export async function saveMyTheme(theme: z.input<typeof themeInput>): Promise<Result<null>> {
+  return run(async () => {
+    const v = themeInput.parse(theme)
+    const session = await me()
+    const supabase = await createClient()
+    must(await supabase.from("profiles").update({ theme: v }).eq("id", session.userId).select("id").single())
+    return null
+  })
+}
+
 const COLUMN = { avatar: "avatar_path", cover: "cover_path" } as const satisfies Record<PictureKind, string>
 const kind = z.enum(["avatar", "cover"])
 

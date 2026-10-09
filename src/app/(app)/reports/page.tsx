@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Reports" }
 
-const SERIES = ["coral", "teal", "navy", "gold", "violet", "green"] as const
+const SERIES = ["coral", "teal", "ink", "gold", "violet", "green"] as const
 
 // Admin and Sales manager: everything. Career advisor: their own activity.
 // Lead gen specialist: vendor and import quality only.

@@ -39,11 +39,14 @@ const pairs = [
   ["muted-foreground", "background", AA],
   ["muted-foreground", "muted", AA],
   ["primary-fg", "background", AA],
-  // White text and icons on the navy top bar and sidebar banner.
-  ["#ffffff", "topbar", AA],
-  ["#ffffff", "navy", AA],
-  // Active sidebar pill: navy text on coral.
-  ["primary-foreground", "brand", AA],
+  ["accent-foreground", "accent", AA],
+  // Top bar, sidebar (active pill and hover) and white text on the brand pattern.
+  ["topbar-foreground", "topbar", AA],
+  ["sidebar-foreground", "sidebar", AA],
+  ["sidebar-primary-foreground", "sidebar-primary", AA],
+  ["sidebar-accent-foreground", "sidebar-accent", AA],
+  ["#ffffff", "pattern-from", AA],
+  ["#ffffff", "pattern-to", AA],
   ...hues.flatMap((h) => [
     [`${h}-foreground`, h, AA],
     [`${h}-fg`, `${h}-soft`, AA],

@@ -1,0 +1,96 @@
+/* claude-amber: CSS variables read from the 21st.dev theme preview on 2026-10-09 (colour channels are oklch). */
+/* Default view: light. Used for the CRM's light mode. */
+:root {
+  --accent-foreground: 0.267 0.02 98.939;
+  --accent: 0.925 0.014 92.989;
+  --background: 0.982 0.005 95.099;
+  --border: 0.885 0.007 97.363;
+  --card-foreground: 0.191 0.002 106.586;
+  --card: 0.967 0.007 97.352;
+  --chart-1: 0.558 0.128 42.996;
+  --chart-2: 0.69 0.158 290.411;
+  --chart-3: 0.882 0.028 93.128;
+  --chart-4: 0.882 0.04 298.179;
+  --chart-5: 0.561 0.135 42.058;
+  --destructive-foreground: 1 0 0;
+  --destructive: 0.191 0.002 106.586;
+  --font-mono: Geist Mono, ui-monospace, monospace;
+  --font-sans: Outfit, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --foreground: 0.344 0.027 95.723;
+  --input: 0.762 0.016 98.353;
+  --letter-spacing: 0em;
+  --muted-foreground: 0.534 0.008 97.45;
+  --muted: 0.934 0.015 90.239;
+  --popover-foreground: 0.267 0.02 98.939;
+  --popover: 1 0 0;
+  --primary-foreground: 1 0 0;
+  --primary: 0.617 0.138 39.043;
+  --radius: 1rem;
+  --ring: 0.617 0.138 39.043;
+  --secondary-foreground: 0.433 0.018 98.605;
+  --secondary: 0.925 0.014 92.989;
+  --shadow-blur: 3px;
+  --shadow-color: oklch(0 0 0);
+  --shadow-offset-x: 0;
+  --shadow-offset-y: 1px;
+  --shadow-opacity: 0.1;
+  --shadow-spread: 0px;
+  --sidebar-accent-foreground: 0.325 0 0;
+  --sidebar-accent: 0.925 0.014 92.989;
+  --sidebar-border: 0.94 0 0;
+  --sidebar-foreground: 0.359 0.005 106.652;
+  --sidebar-primary-foreground: 0.988 0 0;
+  --sidebar-primary: 0.617 0.138 39.043;
+  --sidebar-ring: 0.773 0 0;
+  --sidebar: 0.966 0.008 98.879;
+  --spacing: 0.25rem;
+}
+
+/* The page's Dark toggle (not used). */
+.dark {
+  --accent-foreground: 0.966 0.008 98.879;
+  --accent: 0.213 0.008 95.424;
+  --background: 0.268 0.004 106.643;
+  --border: 0.362 0.01 106.893;
+  --card-foreground: 0.982 0.005 95.099;
+  --card: 0.293 0.002 106.509;
+  --chart-1: 0.558 0.128 42.996;
+  --chart-2: 0.69 0.158 290.411;
+  --chart-3: 0.213 0.008 95.424;
+  --chart-4: 0.307 0.052 289.323;
+  --chart-5: 0.561 0.135 42.058;
+  --destructive-foreground: 1 0 0;
+  --destructive: 0.637 0.208 25.331;
+  --font-mono: Geist Mono, ui-monospace, monospace;
+  --font-sans: Outfit, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --foreground: 0.958 0.003 106.449;
+  --input: 0.434 0.011 100.22;
+  --letter-spacing: 0em;
+  --muted-foreground: 0.771 0.017 99.066;
+  --muted: 0.221 0.004 106.707;
+  --popover-foreground: 0.921 0.004 106.478;
+  --popover: 0.308 0.004 106.604;
+  --primary-foreground: 0.191 0.002 106.586;
+  --primary: 0.672 0.131 38.756;
+  --radius: 1rem;
+  --ring: 0.672 0.131 38.756;
+  --secondary-foreground: 0.308 0.004 106.604;
+  --secondary: 0.982 0.005 95.099;
+  --shadow-blur: 3px;
+  --shadow-color: oklch(0 0 0);
+  --shadow-offset-x: 0;
+  --shadow-offset-y: 1px;
+  --shadow-opacity: 0.1;
+  --shadow-spread: 0px;
+  --sidebar-accent-foreground: 0.807 0.014 93.014;
+  --sidebar-accent: 0.168 0.002 106.618;
+  --sidebar-border: 0.94 0 0;
+  --sidebar-foreground: 0.807 0.014 93.014;
+  --sidebar-primary-foreground: 0.988 0 0;
+  --sidebar-primary: 0.325 0 0;
+  --sidebar-ring: 0.773 0 0;
+  --sidebar: 0.236 0.002 67.708;
+  --spacing: 0.25rem;
+}

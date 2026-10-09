@@ -30,7 +30,7 @@ export function CardsSection() {
     <Section
       id="cards"
       title="Cards"
-      description="White surface, radius 12, hairline border and soft shadow, 30px padding (20px on phones). Cards never lift on hover."
+      description="Card surface with the theme's radius (16px light, 19px dark), hairline border and theme shadow, 30px padding (20px on phones). Cards never lift on hover."
     >
       <Group label="Segmented KPI card" note="Today's calls KPI row · 4 across on desktop, 2 × 2 on phones" className="block w-full">
         <KpiStrip items={KPIS} />

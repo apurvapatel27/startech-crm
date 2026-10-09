@@ -26,7 +26,7 @@ export function FormsSection() {
     <Section
       id="forms"
       title="Form controls"
-      description="44px fields, radius 12, 1px border that turns coral on focus. Labels 14/600 above, helper text 12px below."
+      description="44px fields with the theme's radius, 1px border that turns to the theme accent on focus. Labels 14/600 above, helper text 12px below."
     >
       <Group label="Text input states" className="grid w-full items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Full name" htmlFor="sg-name">

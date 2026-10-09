@@ -35,7 +35,7 @@ export function ButtonsSection() {
     <Section
       id="buttons"
       title="Buttons"
-      description="Buttons use a 12px radius and Roboto 500, as on startechcareer.com; icon buttons are round. Coral, yellow, green and sky fills use dark text; teal, red and violet fills use white, so every label stays at 4.5:1."
+      description="Buttons use the theme's radius and its sans font at 500; icon buttons are round. Each fill uses whichever of dark or white text keeps the label at 4.5:1 or more in that theme."
     >
       <Group label="Variants × tones" className="flex-col items-stretch gap-3">
         {VARIANTS.map((variant) => (

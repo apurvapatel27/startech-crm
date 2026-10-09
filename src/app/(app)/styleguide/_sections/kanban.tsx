@@ -7,7 +7,7 @@ const COLUMNS: StageKey[] = ["callback", "interested", "consultation_booked", "e
 
 export function KanbanSection() {
   return (
-    <Section id="kanban" title="Pipeline board" description="Tinted columns per stage; white cards with the follow-up date and a solid vendor tag. The second card shows the drag state. Scrolls sideways with snap on phones.">
+    <Section id="kanban" title="Pipeline board" description="Tinted columns per stage; cards with the follow-up date and a solid vendor tag. The second card shows the drag state. Scrolls sideways with snap on phones.">
       <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 scrollbar-none sm:-mx-7.5 sm:scroll-px-7.5 sm:px-7.5">
         {COLUMNS.map((stage) => {
           const items = leads.filter((l) => l.stage === stage).slice(0, 3)

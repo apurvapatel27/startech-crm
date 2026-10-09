@@ -2,9 +2,10 @@
 
 import * as React from "react"
 
+import type { Theme } from "@/components/theme/theme-provider"
 import type { Role } from "@/lib/roles"
 
-export type ShellUser = { id: string; name: string; email: string; role: Role; avatarUrl: string | null; coverUrl: string | null }
+export type ShellUser = { id: string; name: string; email: string; role: Role; avatarUrl: string | null; coverUrl: string | null; theme: Theme }
 
 const UserContext = React.createContext<ShellUser | null>(null)
 

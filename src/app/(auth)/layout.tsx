@@ -63,7 +63,7 @@ function BrandPanel() {
           </span>
         </div>
       </div>
-      <p className="absolute bottom-10 max-w-90 text-center text-sm text-topbar-foreground/85">
+      <p className="absolute bottom-10 max-w-90 text-center text-sm text-pattern-foreground/85">
         Every lead, call and follow-up in one place, for the whole StarTech team.
       </p>
     </div>

@@ -57,6 +57,8 @@ export type ProfileRow = {
   /** Storage paths in the profile-images bucket ("<id>/avatar-….webp"). */
   avatar_path: string | null
   cover_path: string | null
+  /** Light, dark or follow the device. */
+  theme: "light" | "dark" | "system"
   /** Set when the account was deleted; the row stays so history keeps the name. */
   deleted_at: string | null
   /** full_name, plus " (removed)" once deleted_at is set. Generated. */

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Roboto } from "next/font/google"
+import { DM_Sans, Geist_Mono, Outfit, Roboto_Mono } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme/theme-provider"
@@ -7,12 +7,12 @@ import { ThemeScript } from "@/components/theme/theme-script"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-})
+// Each theme brings its own fonts (DESIGN.md §6): Outfit and Geist Mono for light (Claude Amber),
+// DM Sans and Roboto Mono for dark (OSV). Mono is rare, so it isn't preloaded.
+const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], display: "swap" })
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], display: "swap" })
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap", preload: false })
+const robotoMono = Roboto_Mono({ variable: "--font-roboto-mono", subsets: ["latin"], display: "swap", preload: false })
 
 export const metadata: Metadata = {
   title: {
@@ -22,13 +22,21 @@ export const metadata: Metadata = {
   description: "Lead, call and enrollment tracking for StarTech Career.",
 }
 
+// Matches the top bar in each theme.
 export const viewport: Viewport = {
-  themeColor: "#102937",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f4ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#101013" },
+  ],
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={roboto.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${outfit.variable} ${dmSans.variable} ${geistMono.variable} ${robotoMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <ThemeScript />
       </head>

@@ -13,12 +13,13 @@ const NEUTRALS = [
   { name: "muted-foreground", className: "bg-muted-foreground" },
   { name: "foreground", className: "bg-foreground" },
   { name: "brand", className: "bg-brand" },
-  { name: "navy", className: "bg-navy" },
+  { name: "topbar", className: "bg-topbar" },
+  { name: "sidebar-primary", className: "bg-sidebar-primary" },
 ] as const
 
 const HUES: { tone: Exclude<Tone, "neutral">; use: string }[] = [
-  { tone: "primary", use: "Brand coral: actions, active nav, New" },
-  { tone: "secondary", use: "Brand teal: Proposal sent" },
+  { tone: "primary", use: "Theme accent: actions, New" },
+  { tone: "secondary", use: "Teal: Proposal sent" },
   { tone: "success", use: "Enrolled, success" },
   { tone: "warning", use: "Call back, due soon" },
   { tone: "destructive", use: "Overdue, Payment pending" },
@@ -46,7 +47,9 @@ function Ratio({ value, min = 4.5 }: { value: number | null; min?: number }) {
 function Palette({ mode, t }: { mode: "light" | "dark"; t: TokenMap }) {
   return (
     <div className={cn(mode, "flex flex-col gap-5 rounded-lg border bg-background p-4 text-foreground sm:p-5")}>
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{mode === "light" ? "Light" : "Dark"}</p>
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {mode === "light" ? "Light · Claude Amber" : "Dark · OSV"}
+      </p>
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {NEUTRALS.map((n) => (
@@ -94,10 +97,13 @@ function Palette({ mode, t }: { mode: "light" | "dark"; t: TokenMap }) {
       </div>
 
       <div>
-        <p className="mb-2 text-2xs text-muted-foreground">Chart series 1–6</p>
+        <p className="mb-2 text-2xs text-muted-foreground">Chart series 1–6 · coral, teal, ink, gold, violet, green</p>
         <div className="flex gap-1.5">
-          {CHARTS.map((c) => (
-            <span key={c} className={cn("h-6 flex-1 rounded-sm", c)} />
+          {CHARTS.map((c, i) => (
+            <span key={c} className="flex flex-1 flex-col gap-1">
+              <span className={cn("h-6 rounded-sm", c)} />
+              <span className="text-2xs text-muted-foreground tabular">{t[`chart-${i + 1}`]}</span>
+            </span>
           ))}
         </div>
       </div>
@@ -118,13 +124,14 @@ const TYPE = [
   { className: "text-2xs", spec: "11 / 400", use: "Tags, axis labels" },
 ]
 
+// Light / dark sizes: the scale follows the theme's --radius (16px Claude Amber, 19.2px OSV).
 const RADII = [
-  { className: "rounded-xs", spec: "3px", use: "Checkbox" },
-  { className: "rounded-sm", spec: "5px", use: "Tag, event chip" },
-  { className: "rounded-md", spec: "8px", use: "Status chip" },
-  { className: "rounded-lg", spec: "12px", use: "Card, button, input, dialog" },
-  { className: "rounded-xl", spec: "16px", use: "Metric chip" },
-  { className: "rounded-2xl", spec: "20px", use: "Note bubble" },
+  { className: "rounded-xs", spec: "4 / 5px", use: "Checkbox" },
+  { className: "rounded-sm", spec: "7 / 8px", use: "Tag, event chip" },
+  { className: "rounded-md", spec: "11 / 13px", use: "Status chip" },
+  { className: "rounded-lg", spec: "16 / 19px", use: "Card, button, input, dialog" },
+  { className: "rounded-xl", spec: "21 / 26px", use: "Metric chip" },
+  { className: "rounded-2xl", spec: "27 / 32px", use: "Note bubble" },
   { className: "rounded-pill", spec: "pill", use: "Nav item, badge" },
   { className: "rounded-full", spec: "50%", use: "Avatar, icon button" },
 ]
@@ -161,7 +168,7 @@ export function FoundationsSection() {
       </Group>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Group label="Type scale · Roboto, serif titles" className="flex-col items-stretch gap-2">
+        <Group label="Type scale · Outfit (light) or DM Sans (dark), serif titles" className="flex-col items-stretch gap-2">
           {TYPE.map((row) => (
             <div key={row.spec + row.use} className="flex items-baseline gap-4 border-b pb-2 last:border-0">
               <span className="w-16 shrink-0 text-2xs text-muted-foreground tabular">{row.spec}</span>

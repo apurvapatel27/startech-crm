@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         role: profile.role,
         avatarUrl: profileImageUrl(profile.avatar_path),
         coverUrl: profileImageUrl(profile.cover_path),
+        theme: profile.theme,
       }}
       callsDue={callsDue}
     >

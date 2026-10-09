@@ -14,7 +14,7 @@ import { AccountMenuItems } from "./account-menu"
 import { useUser } from "./user-context"
 
 // DESIGN.md §2: 256px white sidebar, profile banner, section labels, pill nav items.
-// Active item is the solid coral pill with navy text; hover is a coral tint.
+// Active item is a solid pill in the theme's sidebar colour; hover is a neutral tint.
 export function SidebarContent({ onNavigate, callsDue }: { onNavigate?: () => void; callsDue?: number }) {
   const pathname = usePathname()
   const user = useUser()
@@ -84,13 +84,13 @@ function ProfileBanner() {
         <img src={user.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
       )}
       <div className="absolute top-5 left-4">
-        <InitialsAvatar name={user.name} src={user.avatarUrl} size="lg" className="ring-2 ring-topbar-foreground/80" />
+        <InitialsAvatar name={user.name} src={user.avatarUrl} size="lg" className="ring-2 ring-pattern-foreground/80" />
       </div>
       <DropdownMenu>
-        <DropdownMenuTrigger className="absolute inset-x-0 bottom-0 flex h-11 items-center gap-2 bg-overlay px-4 text-left text-topbar-foreground outline-none focus-visible:ring-2 focus-visible:ring-topbar-foreground/60 focus-visible:ring-inset">
+        <DropdownMenuTrigger className="absolute inset-x-0 bottom-0 flex h-11 items-center gap-2 bg-overlay px-4 text-left text-pattern-foreground outline-none focus-visible:ring-2 focus-visible:ring-pattern-foreground/60 focus-visible:ring-inset">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm leading-tight">{user.name}</span>
-            <span className="block truncate text-2xs leading-tight text-topbar-foreground/80">{ROLE_LABEL[user.role]}</span>
+            <span className="block truncate text-2xs leading-tight text-pattern-foreground/80">{ROLE_LABEL[user.role]}</span>
           </span>
           <ChevronDownIcon className="size-4.5" strokeWidth={1.5} />
         </DropdownMenuTrigger>

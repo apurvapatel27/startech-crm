@@ -5,6 +5,10 @@ for **layout and components**, themed with the **StarTech brand from startechcar
 (colours, fonts, logo, button shape). No MaterialPro logo, name, copy, avatars or illustrations are
 reused. Where this document gives MaterialPro measurements for colour, type or radius, §0 wins.
 
+**Visual tokens since 2026-10-09:** colours, fonts, radius, shadows and chart colours come from the
+Claude Amber (light) and OSV (dark) themes; see [Themes](#themes-claude-amber-light-and-osv-dark). They
+win over every older value in this document.
+
 All values below were measured from the live reference with Playwright (computed styles), not
 estimated from screenshots, unless marked *(est.)*.
 
@@ -24,7 +28,79 @@ Reference captures in [/reference](reference/):
 
 ---
 
+## Themes: Claude Amber (light) and OSV (dark)
+
+Since 2026-10-09 the visual tokens come from two 21st.dev themes. Light mode uses
+[Claude Amber](https://21st.dev/@serafimcloud/themes/claude-amber) and dark mode uses
+[OSV](https://21st.dev/@mmwork2040/themes/osv-1791294397195). Layout, screens and components didn't change; only colours,
+fonts, radius, shadows and chart colours did. Where an older section below gives other values, this section wins.
+
+**Source.** The pages' "Copy CSS" button needs a signed-in account, so the exact CSS variables were read
+with Playwright from each page's live preview element. They are saved, with screenshots, in
+[/reference/themes](reference/themes/) (`claude-amber.css`, `osv.css`). The theme values are oklch; the CRM
+stores the same colours as hex so `npm run check:contrast` can read them.
+
+**What stays StarTech.**
+- The logo: star mark with the coral "S" and the STARTECH / CAREER wordmark. The coral is fixed at
+  `--color-logo #F9744B` in both themes.
+- The StarTech deep teal `#124D54`, used as the light secondary hue.
+- The serif page and card titles.
+- The faint-grid brand pattern, now tinted from each theme.
+
+| Token | Light (Claude Amber) | Dark (OSV) | Notes |
+|---|---|---|---|
+| Sans font | Outfit | DM Sans | `next/font/google`; switches with the theme |
+| Mono font | Geist Mono | Roboto Mono | not preloaded (rarely used) |
+| Title font | `ui-serif, Georgia…` 700 | same | both themes list this serif stack |
+| `--radius` | 16px (1rem) | 19.2px (1.2rem) | `rounded-lg`; the rest of the scale is a multiple (§4) |
+| Canvas `--background` | `#FAF9F5` | `#0C0A08` | |
+| Card `--card` | `#F5F4EF` | `#1B1917` | OSV's 6% white flattened onto the canvas |
+| Popover | `#FFFFFF` | `#17171B` | |
+| Muted surface | `#EDE9DE` | `#262523` | OSV's 5% white, flattened onto a card |
+| Hover `--accent` / text | `#E9E6DC` / `#28261B` | `#1C3334` / `#6ED6DE` | OSV's accent is a teal tint |
+| Border / input | `#DAD9D4` / `#B4B2A7` | `#2E2C2B` / `#383634` | |
+| Text / muted text | `#141413` / `#676661` | `#FAFAF9` / `#A49C94` | light muted tuned from `#6E6D68` (4.3:1 → 4.5:1+) |
+| Ring, `--brand` | `#C96442` | `#F58C24` | focus rings, progress, active markers |
+| `--primary` fill / text | `#B05730` / white | `#F58C24` / `#1A0F05` | white on `#C96442` is only 3.9:1, so light fills use the theme's deeper chart-1 amber (4.9:1) |
+| Top bar | `#F5F4EE`, text `#3D3D3A` | `#101013`, text `#FAFAFA` | the theme's sidebar colour, with a bottom border |
+| Sidebar / active pill | `#F5F4EE` / `#B05730` + white | `#101013` / `#E3AF35` + `#09090B` | OSV's gold sidebar-primary |
+| Sidebar hover | `#E9E6DC` + `#343434` | `#1C1C21` + `#FAFAFA` | |
+| Shadow | black 10%, 0 1px 3px | `hsl(30 20% 4%)` 45%, 0 20px 40px −12px | both plus a 1px border ring (§5) |
+| Brand pattern | `#141413` → `#3D3929`, amber glow | `#17171B` → `#0C0A08`, orange glow | sidebar banner, login panel, profile cover |
+
+**Hues the themes don't define.** Claude Amber's "destructive" is near-black, and neither theme has
+success, warning or the stage hues. So:
+- In light mode the CRM keeps its approved status fills and only re-tunes their tints and text for the
+  cream surfaces.
+- In dark mode the hues are new, picked to sit with OSV's orange and teal, with OSV's own red for danger.
+- Every pair is at least 4.5:1; see §7.
+
+**Charts.** Six slots with the same meaning in both themes:
+
+| Slot | Light | Dark |
+|---|---|---|
+| coral | `#B05730` (theme chart 1) | `#F58C24` (theme chart 1) |
+| teal | `#2A9D8F` (StarTech teal) | `#1FAAB7` (theme chart 2) |
+| ink | `#3D3929` (theme text brown) | `#D6D0C8` (warm grey) |
+| gold | `#A8842C` (theme chart 3 hue, deepened) | `#C8A96F` (theme chart 5) |
+| violet | `#8A72EA` (theme chart 2, deepened) | `#A99AF7` |
+| green | `#6D8A2E` | `#A3C45A` |
+
+Some theme colours were left out:
+- Claude Amber's chart 1 and chart 5 are almost the same colour, and its charts 3 and 4 nearly vanish on cream (1.2:1).
+- OSV's chart 3 sits too close to chart 1, and its chart 4 is a dark teal that looks like chart 2.
+- Every light series is at least 3:1 against cards.
+
+**Theme toggle.** A sun/moon button in the top bar opens Light / Dark / System (on phones these sit in the
+`⋯` menu). The choice is saved to `profiles.theme`, so it follows the user to other browsers. It is also
+kept in `localStorage` so the first paint is right (§14).
+
+---
+
 ## 0. Brand theme (startechcareer.com)
+
+*History: the first theme, used until 2026-10-09. The logo and the deep teal still come from here; the
+other values were replaced by [Themes](#themes-claude-amber-light-and-osv-dark).*
 
 Measured from the live site with Playwright (computed styles). Captures and the official logo are in
 [/reference/startech](reference/startech/).
@@ -55,11 +131,12 @@ Decisions (approved):
 
 ## 1. Personality in one paragraph
 
-Bright, friendly, airy. A **solid navy top bar**, a **white sidebar with pill-shaped nav items** (the
-active one coral), and a **light grey canvas** with white cards that have hairline borders, soft
-shadows and 12px corners. Colour is mostly used as **soft tints** with darker same-hue text. Coral
-is the action colour; deep teal and navy are the supporting brand colours. Type is **Roboto**, with
-**bold serif page and card titles** borrowed from startechcareer.com.
+Warm and calm. In light mode (Claude Amber), the **top bar and sidebar are warm off-white**, with
+**pill-shaped nav items** (the active one amber) on a **cream canvas**. Cards have hairline borders,
+a soft shadow and 16px corners. In dark mode (OSV), surfaces are **near-black with a warm tint**,
+the action colour is orange, the active nav pill is gold, and hover is a teal tint. Colour is mostly
+used as **soft tints** with darker (or, in dark mode, lighter) same-hue text. Type is **Outfit**
+(light) or **DM Sans** (dark), with **bold serif page and card titles** from startechcareer.com.
 
 ---
 
@@ -67,7 +144,7 @@ is the action colour; deep teal and navy are the supporting brand colours. Type 
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ TOP BAR 64px, solid navy, full width                                     │
+│ TOP BAR 64px, theme sidebar colour, full width                           │
 │ [logo 256px] [≡] [search] ...                 [theme] [bell•] [avatar]   │
 ├────────────┬─────────────────────────────────────────────────────────────┤
 │ SIDEBAR    │  PAGE HEADER: Title 18/500       mini-stat ▂▅▇  mini-stat   │
@@ -83,10 +160,10 @@ is the action colour; deep teal and navy are the supporting brand colours. Type 
 
 | Element | Value |
 |---|---|
-| Top bar | 64px tall, `bg: navy (#102937)`, no shadow, white 20px icons, full width above the sidebar |
-| Logo zone | 256px wide, left of the top bar, star mark (white outline, coral S) + STARTECH wordmark on navy |
+| Top bar | 64px tall, `bg-topbar` (the theme's sidebar colour) with a 1px bottom border, 20px icons in `topbar-foreground`, full width above the sidebar |
+| Logo zone | 256px wide, left of the top bar, star mark (outline in the bar's text colour, coral S) + STARTECH wordmark |
 | Sidebar | 256px fixed, white surface, shadow `1px 0 20px rgba(0,0,0,.08)`; nav list is 224px wide with 16px side margins |
-| Sidebar profile banner | 256 × ~143px image banner with 50px avatar, name in white on a dark translucent strip, dropdown caret. **We replace the mountain illustration** with a navy → teal gradient, a soft coral glow and the site's faint grid. |
+| Sidebar profile banner | 256 × ~143px image banner with 50px avatar, name in white on a dark translucent strip, dropdown caret. **We replace the mountain illustration** with the brand pattern: the theme's darkest tones, a glow in its accent colour and the site's faint grid. |
 | Content container | Boxed: `max-width: 1200px`, `padding: 0 24px`, centred in the space right of the sidebar |
 | Page header | Title 18/500 + breadcrumb 14px (muted parent, `›` chevron, current page in body text). Right side: two **mini-stats** (12px muted label, 18px coloured value, small bar sparkline). Height ~70px; 24px gap below |
 | Grid | 12 columns, **24px gutter** (MUI `spacing=3`). Typical splits: 12, 8+4, 6+6, 3+3+3+3 |
@@ -124,13 +201,16 @@ Breakpoints (MUI defaults, mirrored in Tailwind):
 
 ## 4. Border radius
 
-| Token | Value | Used on |
+The scale follows the theme's `--radius` (16px light, 19.2px dark), so both themes keep the same proportions.
+
+| Token | Light / dark | Used on |
 |---|---|---|
-| `radius-sm` | 5px | calendar/timeline event chips |
-| `radius-badge` | 8px | status chips in tables ("Active", "Pending") |
-| `radius` (base) | **12px** | buttons, cards, inputs, selects, dialogs, popovers, alerts, kanban columns & cards, tab panels (site value; reference was 10px) |
-| `radius-chip` | 16px | percentage chips (e.g. "25%") |
-| `radius-bubble` | 20px | chat bubbles (one corner 0: `20 0 20 20` outgoing, `0 20 20 20` incoming) |
+| `rounded-xs` | 4 / 5px (×0.25) | checkbox |
+| `rounded-sm` | 7 / 8px (×0.42) | calendar/timeline event chips |
+| `rounded-md` | 11 / 13px (×0.67) | status chips in tables ("Active", "Pending") |
+| `rounded-lg` (base) | **16 / 19px** | buttons, cards, inputs, selects, dialogs, popovers, alerts, kanban columns & cards, tab panels |
+| `rounded-xl` | 21 / 26px (×1.33) | percentage chips (e.g. "25%") |
+| `rounded-2xl` | 27 / 32px (×1.67) | chat bubbles (one corner 0) |
 | `radius-pill` | 9999px | **sidebar nav items**, badges, chips, segmented tabs |
 | `full` | 50% | icon buttons, FABs, avatars, count badges |
 
@@ -140,21 +220,25 @@ Breakpoints (MUI defaults, mirrored in Tailwind):
 
 | Token | Value | Used on |
 |---|---|---|
-| `shadow-card` | `0 3px 4px 0 rgba(0,0,0,.03), 0 0 1px 0 rgba(0,0,0,.10)` | Top-level cards, kanban cards |
-| `shadow-popover` | `0 0 2px 0 rgba(145,158,171,.30), 0 12px 24px -4px rgba(145,158,171,.12)` | Dropdowns, popovers, menus, toasts |
-| `shadow-dialog` | `0 0 1px 0 rgba(0,0,0,.31), 0 24px 36px -8px rgba(0,0,0,.25)` | Dialogs, drawers |
-| `shadow-sidebar` | `1px 0 20px 0 rgba(0,0,0,.08)` | Sidebar |
-| `shadow-card` (dark) | `0 0 2px 0 rgba(145,158,171,.30), 0 12px 24px -4px rgba(145,158,171,.02)` | Cards in dark mode |
+Built from each theme's shadow settings, plus a 1px `border` ring so surfaces stay outlined.
+
+| Token | Light (black 10%, 0 1px 3px) | Dark (`hsl(30 20% 4%)`, 0 20px 40px −12px) | Used on |
+|---|---|---|---|
+| `shadow-card` | ring + `0 1px 3px` + `0 1px 2px -1px` | ring + drop at 45% | Top-level cards, kanban cards |
+| `shadow-popover` | ring + `0 1px 3px` + `0 4px 6px -1px` | ring + drop + `0 4px 6px -1px` at 45% | Dropdowns, popovers, menus, toasts |
+| `shadow-dialog` | ring + `0 1px 3px` + `0 8px 10px -1px` | ring + drop at 80% | Dialogs, drawers |
+| `shadow-sidebar` | `1px 0 0 0 border` | `1px 0 0 0` white 8% | Sidebar |
 
 **Nested cards** (a card inside a card, e.g. the button demo blocks, settings form blocks) use
-**no shadow and a 1px `border` (#EBF1F6)** instead.
+**no shadow and a 1px `border`** instead.
 
 ---
 
 ## 6. Typography
 
-**Font:** [Roboto](https://fonts.google.com/specimen/Roboto) (startechcareer.com's body font, served by
-`next/font/google`), weights 400, 500, 600, 700. **Titles:** `ui-serif, Georgia, Cambria, "Times New Roman", serif`
+**Font:** each theme's sans: [Outfit](https://fonts.google.com/specimen/Outfit) in light, [DM Sans](https://fonts.google.com/specimen/DM+Sans)
+in dark (both served by `next/font/google`, variable weights; `--font-sans` switches with the theme). Mono: Geist Mono /
+Roboto Mono. **Titles:** `ui-serif, Georgia, Cambria, "Times New Roman", serif`
 at 700, the same stack as the site's headings (no web font download). Numbers use `font-variant-numeric: tabular-nums`
 in tables and KPIs *(our addition)*.
 
@@ -185,52 +269,45 @@ Headings use sentence/title case. No letter-spacing changes anywhere.
 
 ## 7. Colour roles
 
-### Light
+The full token values are in [Themes](#themes-claude-amber-light-and-osv-dark) and `src/app/globals.css`. The
+tables below are the stage and status hues.
+
+### Light (Claude Amber surfaces)
 
 | Role | Token | Hex | Notes |
 |---|---|---|---|
-| Background (canvas) | `--background` | `#F4F6F7` | light grey with a hint of navy |
-| Surface (cards, sidebar) | `--card` | `#FFFFFF` | |
-| Border / divider | `--border` | `#E6E9EB` | table rows, card dividers, nested cards |
-| Input border | `--input` | `#D4D4D4` | site value |
-| Text | `--foreground` | `#1A1A1A` | site body text |
-| Muted text | `--muted-foreground` | `#666666` | site secondary text; 5.7:1, so it passes AA |
-| Muted surface | `--muted` | `#F1F3F4` | tab panels, disabled fills |
-| Hover tint | `--accent` | `#FFF3EE` | coral tint: row and nav hover |
-| **Brand coral** | `--brand` / `--primary` | `#F9744B` | fill with navy text `#102937`; coral text uses `--primary-fg #B4421C` |
-| Primary tint | `--primary-soft` | `#FFF1EB` | soft buttons, selected rows, bulk bar |
-| **Brand teal** | `--secondary` | `#124D54` | white text; tint `#E5F0F1` |
-| **Brand navy** | `--navy` / `--topbar` | `#102937` | top bar, sidebar banner |
-| Success | `--success` | `#2CD07E` | dark text; tint `#EDFDF2` |
-| Warning | `--warning` | `#F6C000` | dark text; tint `#FFFCF0` |
-| Danger | `--destructive` | `#DF2451` | white text; tint `#FFF0F4` |
+| **Theme accent** | `--brand` / `--primary` | `#C96442` / fill `#B05730` | white text on the fill; accent text `--primary-fg #A94725`; tint `#FEE5DD` |
+| **StarTech teal** | `--secondary` | `#124D54` | white text; tint `#DBF0F3` |
+| Success | `--success` | `#2CD07E` | dark text `#0F4A2C`; tint `#DAF3E1`, text `#00762A` |
+| Warning | `--warning` | `#F6C000` | dark text `#5C4800`; tint `#F8EACA`, text `#8D5B00` |
+| Danger | `--destructive` | `#DF2451` | white text; tint `#FFE2E4`, text `#CB0042` |
 | Info | `--info` | `#725AF2` | violet; "Interested" |
 | Indigo | `--indigo` | `#4369ED` | "Consultation booked" |
 | Teal-green | `--teal` | `#39B69A` | "Consultation done" |
-| Sky | `--sky` | `#2AA3DC` | "Attempting" (replaces the old orange, which clashed with coral) |
+| Sky | `--sky` | `#2AA3DC` | "Attempting" |
 
-### Dark
+### Dark (OSV surfaces)
 
-The **top bar stays navy** in dark mode. Surfaces are shades of the brand navy; fills are unchanged
-except teal, which lightens to `#1B6670` so it reads on navy cards.
+Fills are bright and use near-black text `#0C0A08`. Tints are the hue at 16% over a card, with the hue itself as text.
 
-| Role | Hex |
-|---|---|
-| Background | `#08141B` |
-| Surface (cards, sidebar) | `#0E212B` |
-| Popover | `#132A36` |
-| Border / divider | `#1D3644` |
-| Input border | `#2B4858` |
-| Text | `#E9EEF1` |
-| Muted text | `#A6B5BE` |
-| Primary tint / text | `#3A261F` / `#FF9A76` |
+| Role | Fill / text on tint | Tint |
+|---|---|---|
+| Theme accent (primary) | `#F58C24` | `#3E2B19` |
+| Teal (secondary) | `#1FAAB7` | `#1C3031` |
+| Success | `#3FBF7F` | `#213428` |
+| Warning | `#F2C14E` | `#3D3420` |
+| Danger | `#FF6467` (OSV's destructive) | `#3F2524` |
+| Info | `#9D8CF7` | `#302B3B` |
+| Indigo | `#7C9CFF` | `#2B2E3C` |
+| Teal-green | `#3CC7AD` | `#20352F` |
+| Sky | `#4FC0F0` | `#23343A` |
 
 In dark mode, kanban cards and nested cards get a 1px border instead of relying on shadow.
 
 ### Contrast tokens (approved)
 
 Decision: every text-on-colour pair is at least **4.5:1** in both themes. `npm run check:contrast`
-(`scripts/contrast.mjs`) reads `globals.css` and checks 108 pairs; the styleguide shows the live ratios.
+(`scripts/contrast.mjs`) reads `globals.css` and checks 116 pairs (58 per theme); the styleguide shows the live ratios.
 
 Each hue has four tokens:
 
@@ -242,10 +319,11 @@ Each hue has four tokens:
 | `--x-fg` | readable coloured text on the tint, the card and the canvas |
 
 - **Tinted chips**: same tints as the reference, with darker same-hue text (e.g. warning `#886900` on `#FFFCF0`).
-- **Solid fills**: teal, red, violet and indigo use white text. Coral, green, yellow and sky use dark
-  text (navy on coral). This also applies to the active sidebar pill (coral with navy text).
-- `--brand #F9744B` is the exact site coral, used for fills, focus borders, progress bars and chart series 1.
-- Muted text `#666666` passes 4.5:1 on cards, canvas and muted surfaces.
+- **Solid fills**: in light mode, amber, teal, red, violet and indigo use white text; green, yellow and sky use
+  dark same-hue text. In dark mode every fill is bright and uses near-black text.
+- Checked pairs also include the top bar, sidebar text, the active sidebar pill, sidebar hover, the accent
+  hover and white text on both ends of the brand pattern.
+- Muted text passes 4.5:1 on cards, canvas, popovers, muted and accent surfaces in both themes.
 - Exit stages use three extra quiet tokens: `slate` (Nurture), `mauve` (Not interested) and `stone`
   (Bad data, dashed outline).
 
@@ -253,11 +331,11 @@ Each hue has four tokens:
 
 ## 8. Components
 
-### Buttons: 12px radius, Roboto 500, no uppercase (icon buttons round)
+### Buttons: theme radius, sans 500, no uppercase (icon buttons round)
 
 | Variant | Style |
 |---|---|
-| **Primary (contained)** | `bg primary` (coral), navy text, height 36px |
+| **Primary (contained)** | `bg primary` (theme accent), `primary-foreground` text, height 36px |
 | Secondary (contained) | `bg secondary` (deep teal), white text; used for "Next" in wizards |
 | Destructive (contained) | `bg destructive`, white |
 | Success / Warning (contained) | solid colour, white text |
@@ -267,7 +345,7 @@ Each hue has four tokens:
 | Disabled | `bg primary-soft`, text `rgba(0,0,0,.26)` |
 | Sizes | sm: 13px, `4px 10px`, h31 · md: h37 · lg: 15px, `8px 22px`, h42 |
 | Icon button | 34px circle, soft tint bg + coloured 18px icon (e.g. red video, blue phone) |
-| FAB | 56px (sm 40px) circle, primary (coral), navy icon |
+| FAB | 56px (sm 40px) circle, primary fill and foreground |
 | Hover | contained: colour darkens ~8%; soft/outline: tint deepens. 150ms. |
 | Focus | `focus-visible`: 2px ring `primary/40` with 2px offset *(our addition; the reference relies on MUI ripple)* |
 | Button group | segmented outline with 1px dividers, rounded ends; selected = solid primary |
@@ -392,8 +470,9 @@ Each hue has four tokens:
 
 ## 9. Charts (Tremor, restyled)
 
-- Series order (startechcareer.com chart palette): coral `#F9744B`, teal `#2A9D8F`, navy `#264653` (`#8FB3C7` in dark), gold `#E9C46A`, then violet `#725AF2` and green `#2CD07E`.
-- Bars are **thin (~10–12px) with rounded tops**; stacked bars stack coral → teal → navy.
+- Series order: coral, teal, ink, gold, violet, green; values per theme in [Themes](#themes-claude-amber-light-and-osv-dark).
+  Keys in `chartColors.ts` use these names (`ink` was `navy`).
+- Bars are **thin (~10–12px) with rounded tops**; stacked bars stack coral → teal → ink.
 - Grid lines dashed, `border` colour; axis labels 11px muted; no axis lines.
 - Legend: top-right, 8px dot + label coloured in the series colour.
 - Donuts: thick ring (~25% of radius), rounded ends, light track.
@@ -406,7 +485,7 @@ Each hue has four tokens:
 - Reference: **Solar "Linear"** set (rounded, 1.5px stroke, slightly playful).
 - We use **lucide-react** (per PLAN.md) at `strokeWidth={1.5}` to match the weight.
 - Sizes: 20px sidebar and top bar, 18px in buttons and icon buttons, 16px inline/meta.
-- Colour inherits text: nav icons in text colour, white on the navy top bar.
+- Colour inherits text: nav icons in text colour, top-bar icons in `topbar-foreground`.
 
 ---
 
@@ -422,11 +501,11 @@ Example: "No calls due right now. You're all caught up. Next follow-up at 7:30 p
 
 | Element | Hover | Selected / active | Focus-visible |
 |---|---|---|---|
-| Sidebar item | coral tint bg, coral text | **solid coral pill, navy text** | 2px ring |
+| Sidebar item | `sidebar-accent` bg and text | **solid `sidebar-primary` pill** | 2px ring |
 | Button | darken / deepen tint | — | 2px `primary/40` ring, 2px offset |
 | Table row | `primary-soft` 50% | `primary-soft` | row outline |
 | List row (contacts) | `primary-soft` 50% | `primary-soft` bg | ring |
-| Input | border darkens slightly | — | coral border + 1px coral ring |
+| Input | border darkens slightly | — | `brand` border + 1px ring |
 | Tab | text → foreground | primary + underline | ring |
 | Card (clickable) | none (cards don't lift) | — | ring |
 | Kanban card drag | — | `shadow-popover`, 2° tilt, 95% opacity | — |
@@ -447,21 +526,24 @@ Example: "No calls due right now. You're all caught up. Next follow-up at 7:30 p
 
 ## 14. Dark mode
 
-- Toggled from a sun/moon icon in the top bar (the reference has it there and in a settings
-  drawer). Stored in `localStorage` (`startech-theme`), defaults to the system setting. A small
-  provider (`useSyncExternalStore`) plus an inline head script sets the `.dark` class on `<html>`
-  before first paint. next-themes was dropped because it triggers React 19 script warnings.
-- A `.light` or `.dark` wrapper re-themes a subtree (used by the styleguide's side-by-side palettes).
-- Top bar stays navy. Surfaces go to `#0E212B` on a `#08141B` canvas. Tints switch to the dark
-  tints. Shadows almost disappear; hairline borders take over.
-- Charts keep the same series colours, except navy, which lightens to `#8FB3C7`.
+- A sun/moon button in the top bar opens a **Light / Dark / System** menu (radio items; in the `⋯` menu on
+  phones, and on the sign-in pages too). System follows the device and updates live.
+- The choice is **saved per user** in `profiles.theme` (`light`, `dark` or `system`, default `system`)
+  through the `saveMyTheme` Server Function. On load the app shell applies the saved theme if this browser has
+  a different one, so it follows the user across browsers.
+- It is also mirrored in `localStorage` (`startech-theme`). A small provider (`useSyncExternalStore`) plus an
+  inline head script sets the `.dark` class on `<html>` before first paint. next-themes was dropped because it
+  triggers React 19 script warnings.
+- A `.light` or `.dark` wrapper re-themes a subtree, fonts included (used by the styleguide's side-by-side palettes).
+- Dark mode is OSV: warm near-black surfaces, orange actions, a gold active nav pill, teal hover, and soft
+  shadows with hairline borders.
 
 ---
 
 ## 15. Mobile (390px)
 
 From `campaign-mobile.png`:
-- The top bar stays 64px navy: hamburger left, **logo centred**, `⋯` overflow right (theme toggle,
+- The top bar stays 64px: hamburger left, **logo centred**, `⋯` overflow right (theme choice,
   notifications and profile move into it).
 - The sidebar becomes an off-canvas left drawer with the logo on a white strip; a dark backdrop sits behind it.
 - The page header stacks: title/breadcrumb, then the mini-stats below on one row.
@@ -494,7 +576,7 @@ From `campaign-mobile.png`:
 | Reference | Ours |
 |---|---|
 | MaterialPro logo + wordmark | Official StarTech star (redrawn as SVG from startechcareer.com) + "STARTECH" wordmark (STAR coral) with a small "CAREER" line |
-| Mountain illustration in the sidebar banner | navy → teal gradient with a coral glow and a faint grid |
+| Mountain illustration in the sidebar banner | brand pattern: the theme's darkest tones, an accent glow and a faint grid |
 | 3D cartoon avatars | initials avatars on tinted circles (colour derived from name) |
 | Login illustration | composition of our own UI cards |
 | Demo copy | real CRM labels and sample data (Indian and US names, +1 phone numbers, US/Canada universities) |
@@ -510,13 +592,13 @@ original stages match `startech-leads-migration.csv`.
 
 | Order | Key | Label | Chip |
 |---|---|---|---|
-| 1 | `new` | New | primary (coral) |
+| 1 | `new` | New | primary (theme accent) |
 | 2 | `attempting` | Attempting | sky |
 | 3 | `callback` | Call back | warning |
 | 4 | `interested` | Interested | info (violet) |
 | 5 | `consultation_booked` | Consultation booked | indigo |
 | 6 | `consultation_done` | Consultation done | teal-green |
-| 7 | `proposal_sent` | Proposal sent | secondary (brand teal) |
+| 7 | `proposal_sent` | Proposal sent | secondary (teal) |
 | 8 | `payment_pending` | Payment pending | destructive |
 | 9 | `enrolled` | Enrolled | success |
 | Exit | `nurture` | Nurture | slate (quiet) |

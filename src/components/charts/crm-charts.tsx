@@ -15,7 +15,7 @@ export function TrendChart({
   data,
   index,
   categories,
-  colors = ["coral", "teal", "navy", "gold"],
+  colors = ["coral", "teal", "ink", "gold"],
   type = "default",
   format = "count",
   className = "h-64",
@@ -57,7 +57,7 @@ export function ShareDonut({
   category,
   value,
   label,
-  colors = ["coral", "teal", "navy", "gold", "violet", "green"],
+  colors = ["coral", "teal", "ink", "gold", "violet", "green"],
   className = "h-44",
 }: {
   data: Record<string, string | number>[]

@@ -2,11 +2,14 @@
 
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { EllipsisVerticalIcon, MenuIcon, MoonIcon, SearchIcon, SunIcon } from "lucide-react"
+import { EllipsisVerticalIcon, MenuIcon, SearchIcon } from "lucide-react"
+import { toast } from "sonner"
 
+import { saveMyTheme } from "@/app/(app)/profile/actions"
 import { LeadDrawer } from "@/components/leads/lead-drawer"
 import { InitialsAvatar } from "@/components/patterns/initials-avatar"
-import { useTheme } from "@/components/theme/theme-provider"
+import { THEME_STORAGE_KEY } from "@/components/theme/constants"
+import { useTheme, type Theme } from "@/components/theme/theme-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -25,20 +28,32 @@ import { cn } from "@/lib/utils"
 import { AccountMenuItems } from "./account-menu"
 import { Logo } from "./logo"
 import { SidebarContent } from "./sidebar"
-import { ThemeToggle } from "./theme-toggle"
+import { ThemeMenuItems, ThemeToggle } from "./theme-toggle"
 import { UserProvider, useUser, type ShellUser } from "./user-context"
 
-// White icons on the navy bar, with a translucent white hover.
+// Icons in the top bar's text colour, with a translucent hover in the same colour.
 const barButton =
   "text-topbar-foreground hover:bg-topbar-foreground/15 hover:text-topbar-foreground focus-visible:ring-topbar-foreground/60 focus-visible:ring-offset-topbar"
 
 type AppShellProps = { user: ShellUser; callsDue?: number; children: React.ReactNode }
+
+// The theme is saved per user, so it follows them to other browsers.
+const saveTheme = (theme: Theme) =>
+  void saveMyTheme(theme).then((res) => {
+    if (!res.ok) toast.error("Couldn't save your theme", { description: res.error })
+  })
 
 export function AppShell({ user, callsDue, children }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const [collapsed, setCollapsed] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
   const pathname = usePathname()
+  const { setTheme } = useTheme()
+
+  // Apply the theme saved on the profile when this browser has a different one.
+  React.useEffect(() => {
+    if ((window.localStorage.getItem(THEME_STORAGE_KEY) ?? "system") !== user.theme) setTheme(user.theme)
+  }, [user.theme, setTheme])
 
   // Close the drawer after navigation.
   const [lastPath, setLastPath] = React.useState(pathname)
@@ -72,7 +87,7 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
     <UserProvider user={user}>
       <Phone>
         <div className="min-h-dvh">
-          <header className="fixed inset-x-0 top-0 z-40 flex h-topbar items-center bg-topbar px-2 text-topbar-foreground sm:px-4 lg:px-0">
+          <header className="fixed inset-x-0 top-0 z-40 flex h-topbar items-center border-b bg-topbar px-2 text-topbar-foreground sm:px-4 lg:px-0">
             <div className="hidden h-full w-sidebar shrink-0 items-center px-6 lg:flex">
               <Logo href="/" />
             </div>
@@ -104,7 +119,7 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
 
               {/* sm and up: icons in the bar */}
               <div className="hidden items-center gap-2 sm:flex">
-                <ThemeToggle size="icon-lg" className={barButton} />
+                <ThemeToggle size="icon-lg" className={barButton} onThemeChange={saveTheme} />
                 <ProfileMenu />
               </div>
               {/* Phones: everything in one overflow menu (DESIGN.md §15) */}
@@ -176,9 +191,6 @@ function ProfileChip() {
 }
 
 function MobileOverflow({ onSearch }: { onSearch: () => void }) {
-  const { setTheme } = useTheme()
-  const toggleTheme = () => setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -192,12 +204,8 @@ function MobileOverflow({ onSearch }: { onSearch: () => void }) {
         <DropdownMenuItem onSelect={onSearch}>
           <SearchIcon /> Search leads
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={toggleTheme}>
-          <MoonIcon className="dark:hidden" />
-          <SunIcon className="hidden dark:block" />
-          <span className="dark:hidden">Dark mode</span>
-          <span className="hidden dark:inline">Light mode</span>
-        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <ThemeMenuItems onThemeChange={saveTheme} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

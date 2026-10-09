@@ -11,10 +11,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Typography (DESIGN.md §6): Roboto for UI text, and the same serif stack as
-     startechcareer.com for page and card titles. Tailwind's default size scale:
-     xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
-  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  /* Typography (DESIGN.md §6): each theme brings its sans and mono font (Outfit and Geist Mono
+     in light, DM Sans and Roboto Mono in dark); page and card titles use the themes' shared
+     serif stack. Tailwind's default size scale: xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
+  --font-sans: var(--theme-font-sans);
+  --font-mono: var(--theme-font-mono);
   --font-heading: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --text-2xs: 11px;
   --text-2xs--line-height: 16px;
@@ -34,13 +35,13 @@
   --container-content: 1200px;
   --container-drawer: 560px;
 
-  /* Radius (DESIGN.md §4) */
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
+  /* Radius (DESIGN.md §4): one scale from the theme's --radius (16px light, 19.2px dark). */
+  --radius-xs: calc(var(--radius) * 0.25);
+  --radius-sm: calc(var(--radius) * 0.42);
+  --radius-md: calc(var(--radius) * 0.67);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.33);
+  --radius-2xl: calc(var(--radius) * 1.67);
   --radius-pill: 9999px;
 
   /* Shadows (DESIGN.md §5); dark values swap via the --elev-* variables */
@@ -67,17 +68,19 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--foreground);
+  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
 
-  /* Brand coral: focus borders, progress, active markers. Navy: top bar. */
+  /* Brand: the theme's accent for focus borders, progress and active markers. Logo: StarTech
+     coral in both themes. Pattern foreground: text on the brand pattern. */
   --color-brand: var(--brand);
-  --color-navy: var(--navy);
+  --color-logo: #f9744b;
   --color-topbar: var(--topbar);
-  --color-topbar-foreground: #ffffff;
+  --color-topbar-foreground: var(--topbar-foreground);
+  --color-pattern-foreground: #ffffff;
 
   /* Hues. Each has: fill, text-on-fill (-foreground), tint (-soft), readable text (-fg). */
   --color-primary: var(--primary);
@@ -142,162 +145,227 @@
   --color-chart-6: var(--chart-6);
 
   /* Sidebar */
-  --color-sidebar: var(--card);
-  --color-sidebar-foreground: var(--foreground);
-  --color-sidebar-primary: var(--primary);
-  --color-sidebar-primary-foreground: var(--primary-foreground);
-  --color-sidebar-accent: var(--accent);
-  --color-sidebar-accent-foreground: var(--primary-fg);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
 }
 
 :root, .light {
-  --radius: 12px;
+  /* Light: Claude Amber (reference/themes/claude-amber.css). Values marked "tuned" were
+     adjusted to reach 4.5:1 for text; the rest are the theme's own values. */
+  --radius: 1rem;
+  --theme-font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --theme-font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* Neutrals follow startechcareer.com: near-black text, #666 secondary text, white cards. */
-  --background: #f4f6f7;
-  --foreground: #1a1a1a;
-  --card: #ffffff;
+  --background: #faf9f5;
+  --foreground: #141413;
+  --card: #f5f4ef;
   --popover: #ffffff;
-  --muted: #f1f3f4;
-  --muted-foreground: #666666;
-  --accent: #fff3ee;
-  --border: #e6e9eb;
-  --input: #d4d4d4;
-  --ring: #f9744b;
-  --overlay: rgb(16 41 55 / 0.55);
+  --muted: #ede9de;
+  --muted-foreground: #676661; /* tuned from #6e6d68 */
+  --accent: #e9e6dc;
+  --accent-foreground: #28261b;
+  --border: #dad9d4;
+  --input: #b4b2a7;
+  --ring: #c96442;
+  --overlay: rgb(20 20 19 / 0.5);
 
-  /* Brand: coral #F9744B, deep teal #124D54, navy #102937 */
-  --brand: #f9744b;
-  --navy: #102937;
-  --topbar: #102937;
+  --brand: #c96442;
+  --topbar: #f5f4ee;
+  --topbar-foreground: #3d3d3a;
 
-  --primary: #f9744b;
-  --primary-foreground: #102937;
-  --primary-soft: #fff1eb;
-  --primary-fg: #b4421c;
+  --sidebar: #f5f4ee;
+  --sidebar-foreground: #3d3d3a;
+  --sidebar-primary: #b05730;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9e6dc;
+  --sidebar-accent-foreground: #343434;
 
+  /* Fills: white on the theme's #C96442 is 3.9:1, so they use its deeper amber (chart 1, 4.9:1). */
+  --primary: #b05730;
+  --primary-foreground: #ffffff;
+  --primary-soft: #fee5dd;
+  --primary-fg: #a94725;
+
+  /* Hues the theme doesn't define: StarTech deep teal and the CRM's status colours, with
+     tints and text re-tuned for the cream surfaces. */
   --secondary: #124d54;
   --secondary-foreground: #ffffff;
-  --secondary-soft: #e5f0f1;
+  --secondary-soft: #dbf0f3;
   --secondary-fg: #124d54;
 
   --success: #2cd07e;
   --success-foreground: #0f4a2c;
-  --success-soft: #edfdf2;
-  --success-fg: #1a7e4c;
+  --success-soft: #daf3e1;
+  --success-fg: #00762a;
 
   --warning: #f6c000;
   --warning-foreground: #5c4800;
-  --warning-soft: #fffcf0;
-  --warning-fg: #886900;
+  --warning-soft: #f8eaca;
+  --warning-fg: #8d5b00;
 
+  /* The theme's "destructive" is near-black, which can't signal danger; the CRM keeps red. */
   --destructive: #df2451;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fff0f4;
-  --destructive-fg: #d3224d;
+  --destructive-soft: #ffe2e4;
+  --destructive-fg: #cb0042;
 
   --info: #725af2;
   --info-foreground: #ffffff;
-  --info-soft: #eeebff;
-  --info-fg: #6550d7;
+  --info-soft: #e8e9ff;
+  --info-fg: #6549e0;
 
   --teal: #39b69a;
   --teal-foreground: #113a30;
-  --teal-soft: #e8f7f3;
-  --teal-fg: #267a67;
+  --teal-soft: #d8f2ea;
+  --teal-fg: #00745b;
 
   --indigo: #4369ed;
   --indigo-foreground: #ffffff;
-  --indigo-soft: #eaf0ff;
-  --indigo-fg: #3e62db;
+  --indigo-soft: #e2ebff;
+  --indigo-fg: #3659dc;
 
   --sky: #2aa3dc;
   --sky-foreground: #082b3c;
-  --sky-soft: #e9f6fc;
-  --sky-fg: #146d97;
+  --sky-soft: #d9effd;
+  --sky-fg: #006ba1;
 
-  --slate-soft: #eaf0f3;
+  --slate-soft: #dfecf4;
   --slate-fg: #4d6472;
-  --mauve-soft: #f4eef1;
+  --mauve-soft: #f2e5ed;
   --mauve-fg: #74596a;
-  --stone-line: #c3ccd5;
-  --stone-fg: #5f6c78;
+  --stone-line: #c9c4b6;
+  --stone-fg: #6b675c;
 
-  --chart-1: #f9744b;
+  /* Charts: the theme's chart 1, StarTech teal, the theme's text brown as "ink", its sand and
+     violet deepened to 3:1 on cards, and olive. Theme charts 3 to 5 are too pale or repeat chart 1. */
+  --chart-1: #b05730;
   --chart-2: #2a9d8f;
-  --chart-3: #264653;
-  --chart-4: #e9c46a;
-  --chart-5: #725af2;
-  --chart-6: #2cd07e;
+  --chart-3: #3d3929;
+  --chart-4: #a8842c;
+  --chart-5: #8a72ea;
+  --chart-6: #6d8a2e;
 
-  /* Tailwind-style shadows, as on startechcareer.com */
-  --elev-card: 0 1px 2px 0 rgb(16 41 55 / 0.05), 0 0 0 1px rgb(16 41 55 / 0.06);
-  --elev-popover: 0 0 0 1px rgb(16 41 55 / 0.06), 0 10px 15px -3px rgb(16 41 55 / 0.1), 0 4px 6px -4px rgb(16 41 55 / 0.1);
-  --elev-dialog: 0 0 0 1px rgb(16 41 55 / 0.06), 0 25px 50px -12px rgb(16 41 55 / 0.25);
-  --elev-sidebar: 1px 0 0 0 rgb(16 41 55 / 0.06);
+  /* Theme shadow (black 10%, 1px down, 3px blur) plus a hairline border. */
+  --elev-card: 0 0 0 1px var(--border), 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elev-popover: 0 0 0 1px var(--border), 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --elev-dialog: 0 0 0 1px var(--border), 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 8px 10px -1px rgb(0 0 0 / 0.1);
+  --elev-sidebar: 1px 0 0 0 var(--border);
+
+  /* Brand pattern: the theme's darkest browns with an amber glow. */
+  --pattern-from: #141413;
+  --pattern-to: #3d3929;
+  --pattern-glow: rgb(201 100 66 / 0.55);
 }
 
 
 .dark {
-  /* Navy night: surfaces are shades of the brand navy. */
-  --background: #08141b;
-  --foreground: #e9eef1;
-  --card: #0e212b;
-  --popover: #132a36;
-  --muted: #152d3a;
-  --muted-foreground: #a6b5be;
-  --accent: #173341;
-  --border: #1d3644;
-  --input: #2b4858;
-  --ring: #f9744b;
+  /* Dark: OSV (reference/themes/osv.css). Its translucent surfaces are flattened to solid
+     colours: card over the canvas, muted and accent over a card (where they are used). */
+  --radius: 1.2rem;
+  --theme-font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --theme-font-mono: var(--font-roboto-mono), ui-monospace, monospace;
+
+  --background: #0c0a08;
+  --foreground: #fafaf9;
+  --card: #1b1917;
+  --popover: #17171b;
+  --muted: #262523;
+  --muted-foreground: #a49c94;
+  --accent: #1c3334;
+  --accent-foreground: #6ed6de;
+  --border: #2e2c2b;
+  --input: #383634;
+  --ring: #f58c24;
   --overlay: rgb(0 0 0 / 0.6);
 
-  --topbar: #102937;
+  --brand: #f58c24;
+  --topbar: #101013;
+  --topbar-foreground: #fafafa;
 
-  --primary-soft: #3a261f;
-  --primary-fg: #ff9a76;
+  --sidebar: #101013;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #e3af35;
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #1c1c21;
+  --sidebar-accent-foreground: #fafafa;
 
-  --secondary: #1b6670;
-  --secondary-soft: #123840;
-  --secondary-fg: #6fc6cc;
+  --primary: #f58c24;
+  --primary-foreground: #1a0f05;
+  --primary-soft: #3e2b19;
+  --primary-fg: #f58c24;
 
-  --success-soft: #133a2e;
-  --success-fg: #2cd07e;
+  /* Secondary is the theme's teal; the status hues are picked to sit with it. */
+  --secondary: #1faab7;
+  --secondary-foreground: #0c0a08;
+  --secondary-soft: #1c3031;
+  --secondary-fg: #1faab7;
 
+  --success: #3fbf7f;
+  --success-foreground: #0c0a08;
+  --success-soft: #213428;
+  --success-fg: #3fbf7f;
+
+  --warning: #f2c14e;
+  --warning-foreground: #0c0a08;
   --warning-soft: #3d3420;
-  --warning-fg: #f6c000;
+  --warning-fg: #f2c14e;
 
-  --destructive-soft: #3f2232;
-  --destructive-fg: #fb7a99;
+  --destructive: #ff6467;
+  --destructive-foreground: #0c0a08;
+  --destructive-soft: #3f2524;
+  --destructive-fg: #ff6467;
 
-  --info-soft: #262848;
-  --info-fg: #a091f7;
+  --info: #9d8cf7;
+  --info-foreground: #0c0a08;
+  --info-soft: #302b3b;
+  --info-fg: #9d8cf7;
 
-  --teal-soft: #11392f;
-  --teal-fg: #45c4a7;
+  --teal: #3cc7ad;
+  --teal-foreground: #0c0a08;
+  --teal-soft: #20352f;
+  --teal-fg: #3cc7ad;
 
-  --indigo-soft: #1c2b4d;
-  --indigo-fg: #829ffb;
+  --indigo: #7c9cff;
+  --indigo-foreground: #0c0a08;
+  --indigo-soft: #2b2e3c;
+  --indigo-fg: #7c9cff;
 
-  --sky-soft: #10334a;
-  --sky-fg: #5cc3f2;
+  --sky: #4fc0f0;
+  --sky-foreground: #0c0a08;
+  --sky-soft: #23343a;
+  --sky-fg: #4fc0f0;
 
-  --slate-soft: #1a2e3a;
+  --slate-soft: #2f3337;
   --slate-fg: #a9bac6;
-  --mauve-soft: #2a2630;
+  --mauve-soft: #392c31;
   --mauve-fg: #c9b3bc;
-  --stone-line: #45586a;
-  --stone-fg: #a3aeb9;
+  --stone-line: #4a4640;
+  --stone-fg: #a8a196;
 
-  --chart-2: #3bb3a4;
-  --chart-3: #8fb3c7;
+  /* Charts: the theme's orange, teal and sand, plus warm grey as "ink", violet and olive in
+     the same slots as light mode. Theme charts 3 and 4 sit too close to 1 and 2. */
+  --chart-1: #f58c24;
+  --chart-2: #1faab7;
+  --chart-3: #d6d0c8;
+  --chart-4: #c8a96f;
+  --chart-5: #a99af7;
+  --chart-6: #a3c45a;
 
-  --elev-card: 0 0 0 1px rgb(255 255 255 / 0.04), 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --elev-popover: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 24px -4px rgb(0 0 0 / 0.5);
-  --elev-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 36px -8px rgb(0 0 0 / 0.6);
-  --elev-sidebar: 1px 0 0 0 rgb(255 255 255 / 0.05);
+  /* Theme shadow: hsl(30 20% 4%) at 45%, 20px down, 40px blur, -12px spread. */
+  --elev-card: 0 0 0 1px var(--border), 0 20px 40px -12px hsl(30 20% 4% / 0.45);
+  --elev-popover: 0 0 0 1px var(--border), 0 20px 40px -12px hsl(30 20% 4% / 0.45), 0 4px 6px -1px hsl(30 20% 4% / 0.45);
+  --elev-dialog: 0 0 0 1px var(--border), 0 20px 40px -12px hsl(30 20% 4% / 0.8);
+  --elev-sidebar: 1px 0 0 0 rgb(255 255 255 / 0.08);
+
+  --pattern-from: #17171b;
+  --pattern-to: #0c0a08;
+  --pattern-glow: rgb(245 140 36 / 0.4);
 }
 
 
@@ -308,6 +376,11 @@
   html {
     @apply font-sans;
     color-scheme: light;
+  }
+  /* Theme wrappers bring their own fonts (styleguide side-by-side panels). */
+  .light,
+  .dark {
+    @apply font-sans;
   }
   html.dark,
   .dark {
@@ -335,15 +408,15 @@
   }
 }
 
-/* Sidebar profile banner and login panel: navy-to-teal with a coral glow and the
-   faint grid used on startechcareer.com. Replaces the reference's illustration (DESIGN.md §17). */
+/* Sidebar profile banner, login panel and profile cover: the theme's darkest tones with a glow
+   in its accent colour and the faint grid used on startechcareer.com (DESIGN.md §17). */
 @utility bg-brand-pattern {
-  background-color: #102937;
+  background-color: var(--pattern-from);
   background-image:
     linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
     linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px),
-    radial-gradient(circle at 100% 0%, rgb(249 116 75 / 0.4) 0%, transparent 60%),
-    linear-gradient(135deg, #102937 0%, #124d54 100%);
+    radial-gradient(circle at 100% 0%, var(--pattern-glow) 0%, transparent 60%),
+    linear-gradient(135deg, var(--pattern-from) 0%, var(--pattern-to) 100%);
   background-size:
     20px 20px,
     20px 20px,

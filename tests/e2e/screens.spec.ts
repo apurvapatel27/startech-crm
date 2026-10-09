@@ -117,14 +117,18 @@ async function seedSheetSync() {
 }
 
 // Screenshots for visual review, not assertions: `SHOTS=1 npx playwright test screens`.
-// Each screen at 1440px light and 390px dark, saved to .shots/ (git-ignored).
+// Each screen in both themes at 1440px and 390px, saved to .shots/ (git-ignored).
+// ONLY=name1,name2 limits the run to some screens.
 const SCREENS: {
   name: string;
   role: TestRole;
   path: () => string;
   seed?: () => Promise<void>;
   prepare?: (page: Page) => Promise<void>;
+  /** Capture the whole page at desktop width too (phones always get the full page). */
+  fullPage?: boolean;
 }[] = [
+  { name: "styleguide", role: "admin", path: () => "/styleguide", fullPage: true },
   {
     name: "integrations",
     role: "admin",
@@ -241,9 +245,12 @@ const SCREENS: {
 test.describe("Screenshots", () => {
   test.skip(!process.env.SHOTS, "Set SHOTS=1 to take screenshots");
 
-  for (const screen of SCREENS) {
+  const only = process.env.ONLY?.split(",");
+  for (const screen of SCREENS.filter((s) => !only || only.includes(s.name))) {
     for (const [mode, width, height] of [
       ["light", 1440, 900],
+      ["dark", 1440, 900],
+      ["light", 390, 844],
       ["dark", 390, 844],
     ] as const) {
       test(`${screen.name} ${width} ${mode}`, async ({ browser }) => {
@@ -264,7 +271,7 @@ test.describe("Screenshots", () => {
         await page.waitForTimeout(600);
         await page.screenshot({
           path: `.shots/${screen.name}-${width}-${mode}.png`,
-          fullPage: width < 800,
+          fullPage: width < 800 || screen.fullPage,
         });
         await context.close();
       });

@@ -39,7 +39,7 @@ const SPARK = [12, 18, 9, 22, 30, 26, 38, 46].map((v, i) => ({ i, calls: v }))
 
 export function ChartsSection() {
   return (
-    <Section id="charts" title="Charts" description="Tremor components restyled: thin rounded bars, dashed grid, series in coral → teal → navy → gold, the startechcareer.com chart palette.">
+    <Section id="charts" title="Charts" description="Tremor components restyled: thin rounded bars, dashed grid, series in coral → teal → ink → gold → violet → green, from each theme's chart colours.">
       <div className="grid gap-6 lg:grid-cols-3">
         <Card nested className="lg:col-span-2">
           <CardHeader>
@@ -54,7 +54,7 @@ export function ChartsSection() {
               data={CALLS_PER_DAY}
               index="day"
               categories={["Rahul", "Ayesha", "Daniel"]}
-              colors={["coral", "teal", "navy"]}
+              colors={["coral", "teal", "ink"]}
               type="stacked"
               barSize={12}
               yAxisWidth={36}
