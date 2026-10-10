@@ -442,6 +442,16 @@ describe("my profile", () => {
     assert.equal(await audited(), before, "theme changes aren't audited");
   });
 
+  test("everyone saves their own sidebar state, unaudited", async () => {
+    const audited = async () => (await sys(`select count(*)::int as n from public.audit_log where entity_id = $1`, [U.advA]))[0].n;
+    const before = await audited();
+    assert.deepEqual(await as(U.advA, `update public.profiles set sidebar_collapsed = true where id = $1 returning sidebar_collapsed`, [U.advA]), [
+      { sidebar_collapsed: true },
+    ]);
+    assert.equal((await as(U.advA, `update public.profiles set sidebar_collapsed = true where id = $1 returning id`, [U.advB])).length, 0);
+    assert.equal(await audited(), before, "sidebar changes aren't audited");
+  });
+
   test("deactivated users can't edit their profile", async () => {
     assert.equal((await as(U.gone, `update public.profiles set full_name = 'x' where id = $1 returning id`, [U.gone])).length, 0);
   });

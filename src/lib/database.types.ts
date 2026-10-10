@@ -59,6 +59,8 @@ export type ProfileRow = {
   cover_path: string | null
   /** Light, dark or follow the device. */
   theme: "light" | "dark" | "system"
+  /** Desktop sidebar collapsed to its icon rail. */
+  sidebar_collapsed: boolean
   /** Set when the account was deleted; the row stays so history keeps the name. */
   deleted_at: string | null
   /** full_name, plus " (removed)" once deleted_at is set. Generated. */

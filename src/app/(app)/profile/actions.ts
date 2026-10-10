@@ -50,6 +50,17 @@ export async function saveMyTheme(theme: z.input<typeof themeInput>): Promise<Re
   })
 }
 
+/** Saves whether the desktop sidebar is collapsed to its icon rail. No refresh, like the theme. */
+export async function saveMySidebar(collapsed: boolean): Promise<Result<null>> {
+  return run(async () => {
+    const v = z.boolean().parse(collapsed)
+    const session = await me()
+    const supabase = await createClient()
+    must(await supabase.from("profiles").update({ sidebar_collapsed: v }).eq("id", session.userId).select("id").single())
+    return null
+  })
+}
+
 const COLUMN = { avatar: "avatar_path", cover: "cover_path" } as const satisfies Record<PictureKind, string>
 const kind = z.enum(["avatar", "cover"])
 
