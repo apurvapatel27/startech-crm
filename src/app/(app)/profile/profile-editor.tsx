@@ -132,7 +132,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             </div>
           </div>
           <div className="min-w-0 sm:pt-4">
-            <h2 className="truncate font-heading text-2xl font-bold text-foreground" data-testid="profile-name">
+            <h2 className="truncate font-heading text-page-title text-foreground" data-testid="profile-name">
               {profile.name}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

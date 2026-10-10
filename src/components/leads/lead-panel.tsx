@@ -93,7 +93,7 @@ export function LeadPanel({ bundle, role, userId, callers, onChanged, onDeleted,
       <div className="flex items-start gap-3">
         <InitialsAvatar name={lead.full_name} size="lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-heading text-lg font-bold text-foreground" data-testid="lead-name">
+          <h2 className="truncate font-heading text-card-title text-foreground" data-testid="lead-name">
             {lead.full_name}
           </h2>
           <div className="mt-1 flex flex-wrap items-center gap-2">

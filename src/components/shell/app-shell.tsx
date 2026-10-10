@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { EllipsisVerticalIcon, MenuIcon, SearchIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { saveMyTheme } from "@/app/(app)/profile/actions"
+import { saveMySidebar, saveMyTheme } from "@/app/(app)/profile/actions"
 import { LeadDrawer } from "@/components/leads/lead-drawer"
 import { InitialsAvatar } from "@/components/patterns/initials-avatar"
 import { THEME_STORAGE_KEY } from "@/components/theme/constants"
@@ -43,9 +43,15 @@ const saveTheme = (theme: Theme) =>
     if (!res.ok) toast.error("Couldn't save your theme", { description: res.error })
   })
 
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
 export function AppShell({ user, callsDue, children }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false)
-  const [collapsed, setCollapsed] = React.useState(false)
+  // Desktop rail, saved per user (DESIGN.md §2).
+  const [collapsed, setCollapsed] = React.useState(user.sidebarCollapsed)
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const contentLeft = React.useRef<number | null>(null)
+  const swipe = React.useRef<{ x: number; y: number } | null>(null)
   const [searchOpen, setSearchOpen] = React.useState(false)
   const pathname = usePathname()
   const { setTheme } = useTheme()
@@ -78,9 +84,46 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
   const hasPhone = allowed(user.role, "logCalls")
   const Phone = hasPhone ? ZoomPhoneProvider : React.Fragment
 
-  const toggleMenu = () => {
-    if (window.matchMedia("(min-width: 1200px)").matches) setCollapsed((c) => !c)
-    else setMobileOpen(true)
+  const toggleCollapsed = () => {
+    contentLeft.current = contentRef.current?.getBoundingClientRect().left ?? null
+    const next = !collapsed
+    setCollapsed(next)
+    void saveMySidebar(next).then((res) => {
+      if (!res.ok) toast.error("Couldn't save the sidebar setting", { description: res.error })
+    })
+  }
+
+  // The page moves over with the sidebar edge: it jumps to its new place, then slides there
+  // from the old one (FLIP), so only transform animates.
+  React.useLayoutEffect(() => {
+    const el = contentRef.current
+    const from = contentLeft.current
+    contentLeft.current = null
+    if (!el || from === null || reducedMotion()) return
+    const dx = from - el.getBoundingClientRect().left
+    if (!dx) return
+    el.style.transition = "none"
+    el.style.translate = `${dx}px 0`
+    void el.offsetWidth
+    el.style.transition = "translate 350ms var(--ease-bounce)"
+    el.style.translate = "0 0"
+    const done = () => {
+      el.style.transition = ""
+      el.style.translate = ""
+    }
+    el.addEventListener("transitionend", done, { once: true })
+    return () => el.removeEventListener("transitionend", done)
+  }, [collapsed])
+
+  // Phones: a swipe to the left closes the drawer.
+  const onTouchStart = (e: React.TouchEvent) => (swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const dx = e.changedTouches[0].clientX - start.x
+    const dy = e.changedTouches[0].clientY - start.y
+    if (dx < -60 && Math.abs(dx) > Math.abs(dy)) setMobileOpen(false)
   }
 
   return (
@@ -92,9 +135,32 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
               <Logo href="/" />
             </div>
             <div className="flex flex-1 items-center gap-1 lg:px-4">
-              <Button variant="ghost" size="icon-lg" className={barButton} onClick={toggleMenu} aria-label="Open menu">
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                className={cn(barButton, "lg:hidden")}
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+              >
                 <MenuIcon className="size-5" strokeWidth={1.5} />
               </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    className={cn(barButton, "hidden lg:inline-flex")}
+                    onClick={toggleCollapsed}
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    aria-expanded={!collapsed}
+                    aria-controls="app-sidebar"
+                    data-testid="sidebar-toggle"
+                  >
+                    <MenuIcon className="size-5" strokeWidth={1.5} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{collapsed ? "Expand sidebar" : "Collapse sidebar"}</TooltipContent>
+              </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -127,28 +193,37 @@ export function AppShell({ user, callsDue, children }: AppShellProps) {
             </div>
           </header>
 
+          {/* Collapsing slides the aside behind its own clip (globals.css .side-shell); it reaches
+              32px past the screen edge so the bounce never shows a gap. overflow: clip, not hidden,
+              so focusing a clipped link can't scroll the rail sideways. */}
           <aside
-            className={cn("fixed top-topbar bottom-0 left-0 z-30 hidden w-sidebar bg-sidebar shadow-sidebar", !collapsed && "lg:block")}
+            id="app-sidebar"
+            data-collapsed={collapsed}
+            className="side-shell fixed top-topbar bottom-0 -left-8 z-30 hidden w-[calc(var(--spacing-sidebar)+--spacing(8))] overflow-clip bg-sidebar pl-8 shadow-sidebar lg:block"
           >
-            <SidebarContent callsDue={callsDue} />
+            <div className="side-track h-full">
+              <SidebarContent callsDue={callsDue} collapsed={collapsed} />
+            </div>
           </aside>
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetContent side="left" showCloseButton={false} className="lg:hidden">
+            <SheetContent side="left" showCloseButton={false} className="lg:hidden" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               <SheetTitle className="sr-only">Menu</SheetTitle>
               <SheetDescription className="sr-only">Main navigation</SheetDescription>
               <div className="flex h-topbar shrink-0 items-center px-6 text-primary-fg">
                 <Logo href="/" />
               </div>
               <div className="min-h-0 flex-1">
-                <SidebarContent callsDue={callsDue} onNavigate={() => setMobileOpen(false)} />
+                <SidebarContent callsDue={callsDue} onNavigate={() => setMobileOpen(false)} stagger />
               </div>
             </SheetContent>
           </Sheet>
 
-          <main className={cn("pt-topbar", !collapsed && "lg:pl-sidebar")}>
+          <main className={cn("pt-topbar", collapsed ? "lg:pl-rail" : "lg:pl-sidebar")}>
             {/* Room at the bottom so the docked phone never covers the last row. */}
-            <div className={cn("mx-auto w-full max-w-content px-4 py-5 sm:px-6 sm:py-6", hasPhone && "pb-20 sm:pb-20")}>{children}</div>
+            <div ref={contentRef} className={cn("mx-auto w-full max-w-content px-4 py-5 sm:px-6 sm:py-6", hasPhone && "pb-20 sm:pb-20")}>
+              {children}
+            </div>
           </main>
 
           <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />

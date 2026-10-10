@@ -23,10 +23,11 @@ const RING: Partial<Record<Tone, "default" | "success" | "warning" | "error" | "
   neutral: "neutral",
 }
 
-// DESIGN.md §8 "Stat card": title, big coloured number, muted caption, ring chart on the right.
+// DESIGN.md §8 "Stat card": state bar on the left, title, big coloured number, muted caption,
+// ring chart on the right.
 export function StatCard({ title, value, caption, tone = "primary", percent, icon, className, ...rest }: StatCardProps) {
   return (
-    <Card className={className} data-testid={rest["data-testid"]}>
+    <Card className={cn("relative overflow-hidden", className)} data-testid={rest["data-testid"]}>
       <CardContent className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -37,7 +38,7 @@ export function StatCard({ title, value, caption, tone = "primary", percent, ico
             )}
             <h3 className="text-base font-medium text-foreground">{title}</h3>
           </div>
-          <p className={cn("mt-3 text-3xl font-medium tabular", toneClasses[tone].text)}>{value}</p>
+          <p className={cn("mt-3 text-display tabular", toneClasses[tone].text)}>{value}</p>
           {caption && <p className="mt-1 text-sm text-muted-foreground">{caption}</p>}
         </div>
         {percent !== undefined && (
@@ -46,6 +47,8 @@ export function StatCard({ title, value, caption, tone = "primary", percent, ico
           </ProgressCircle>
         )}
       </CardContent>
+      {/* After the content so CardContent keeps its first-child padding. */}
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", toneClasses[tone].dot)} />
     </Card>
   )
 }

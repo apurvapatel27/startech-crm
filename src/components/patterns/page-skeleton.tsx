@@ -16,7 +16,7 @@ export function PageSkeleton({
   return (
     <div role="status" aria-label={`Loading ${title}`}>
       <div className="mb-6">
-        <h1 className="font-heading text-xl font-bold text-foreground">{title}</h1>
+        <h1 className="font-heading text-page-title text-foreground">{title}</h1>
         <Skeleton className="mt-2 h-4 w-40" />
       </div>
       {kpis && (

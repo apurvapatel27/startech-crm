@@ -21,7 +21,7 @@ export function PageHeader({ title, breadcrumbs, stats, actions, className }: Pa
   return (
     <div className={cn("mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="min-w-0">
-        <h1 className="font-heading text-xl font-bold text-foreground">{title}</h1>
+        <h1 className="font-heading text-page-title text-foreground">{title}</h1>
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mt-1">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm">

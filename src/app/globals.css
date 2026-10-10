@@ -12,13 +12,25 @@
 
 @theme inline {
   /* Typography (DESIGN.md §6): each theme brings its sans and mono font (Outfit and Geist Mono
-     in light, DM Sans and Roboto Mono in dark); page and card titles use the themes' shared
-     serif stack. Tailwind's default size scale: xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
+     in light, DM Sans and Roboto Mono in dark). Weights, sizes and letter-spacing follow Flip7:
+     extra-bold 800 headings with letter-spacing, medium 500 body. Tailwind's default size scale:
+     xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24, 3xl 30. */
   --font-sans: var(--theme-font-sans);
   --font-mono: var(--theme-font-mono);
-  --font-heading: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --text-2xs: 11px;
-  --text-2xs--line-height: 16px;
+  --font-heading: var(--theme-font-sans);
+  --text-2xs: 10px;
+  --text-2xs--line-height: 14px;
+  --text-page-title: 24px;
+  --text-page-title--line-height: 32px;
+  --text-page-title--letter-spacing: 0.02em;
+  --text-page-title--font-weight: 800;
+  --text-card-title: 18px;
+  --text-card-title--line-height: 26px;
+  --text-card-title--letter-spacing: 0.01em;
+  --text-card-title--font-weight: 800;
+  --text-display: 36px;
+  --text-display--line-height: 40px;
+  --text-display--font-weight: 800;
   --text-sm--line-height: 21px;
   --text-lg--line-height: 26px;
   --text-3xl--line-height: 36px;
@@ -32,6 +44,7 @@
   /* Layout */
   --spacing-topbar: 64px;
   --spacing-sidebar: 256px;
+  --spacing-rail: 72px;
   --container-content: 1200px;
   --container-drawer: 560px;
 
@@ -49,9 +62,18 @@
   --shadow-popover: var(--elev-popover);
   --shadow-dialog: var(--elev-dialog);
   --shadow-sidebar: var(--elev-sidebar);
+  /* Coloured glows for interactive elements (Flip7 elevation; never plain black). */
+  --shadow-glow-primary: 0 2px 10px color-mix(in srgb, var(--primary) 35%, transparent);
+  --shadow-glow-nav: 0 2px 10px color-mix(in srgb, var(--sidebar-primary) 30%, transparent);
 
   /* Motion (DESIGN.md §13) */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Flip7's bounce: overshoots about 10% and settles. Only on transform, never on colour. */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-nav-enter: nav-enter 280ms var(--ease-bounce) both;
+  @keyframes nav-enter {
+    from { opacity: 0; translate: -8px 0; }
+  }
   --animate-heartbit: heartbit 1.5s var(--ease-standard) infinite;
   @keyframes heartbit {
     0% { transform: scale(0.6); opacity: 0.9; }
@@ -391,7 +413,7 @@
     color-scheme: light;
   }
   body {
-    @apply bg-background text-sm text-foreground antialiased;
+    @apply bg-background text-sm font-medium text-foreground antialiased;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -429,6 +451,128 @@
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/*
+ * Sidebar motion (DESIGN.md §13). Only transform and opacity animate.
+ *
+ * Collapse: the aside slides left behind its own clip while its track slides right by the same
+ * amount, so the icons stay still and only the edge moves (and bounces). The aside reaches 32px
+ * past the screen edge so the bounce never shows a gap on the left.
+ * Nav items: two pill layers, full width and a 48px rail pill, fade in for hover, focus and the
+ * current page. One shared accent bar moves between items.
+ */
+@layer components {
+  .side-shell,
+  .side-track {
+    transition: translate 350ms var(--ease-bounce);
+  }
+  .side-shell[data-collapsed="true"] {
+    translate: calc(var(--spacing-rail) - var(--spacing-sidebar)) 0;
+  }
+  .side-shell[data-collapsed="true"] .side-track {
+    translate: calc(var(--spacing-sidebar) - var(--spacing-rail)) 0;
+  }
+  .side-fade {
+    transition:
+      opacity 200ms var(--ease-standard),
+      translate 350ms var(--ease-bounce);
+  }
+  [data-collapsed="true"] .side-fade {
+    opacity: 0;
+    translate: -8px 0;
+  }
+  .side-rail-only {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-standard);
+  }
+  [data-collapsed="true"] .side-rail-only {
+    opacity: 1;
+  }
+
+  .nav-item {
+    transition:
+      translate 300ms var(--ease-bounce),
+      scale 300ms var(--ease-bounce);
+  }
+  .nav-item .nav-icon {
+    transition: translate 300ms var(--ease-bounce);
+  }
+  .nav-layer {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    border-radius: 9999px;
+    background: var(--sidebar-accent);
+    box-shadow: var(--shadow-glow-nav);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 250ms var(--ease-standard);
+  }
+  .nav-layer[data-shape="full"] {
+    right: 0;
+  }
+  .nav-layer[data-shape="rail"] {
+    width: 48px;
+  }
+  .nav-item[aria-current="page"] .nav-layer {
+    background: var(--sidebar-primary);
+  }
+  /* data-force shows a state without the pointer (styleguide). */
+  .nav-item:is(:hover, :focus-visible, [aria-current="page"], [data-force]) .nav-layer[data-shape="full"],
+  [data-collapsed="true"] .nav-item:is(:hover, :focus-visible, [aria-current="page"], [data-force]) .nav-layer[data-shape="rail"] {
+    opacity: 1;
+  }
+  [data-collapsed="true"] .nav-item .nav-layer[data-shape="full"] {
+    opacity: 0;
+  }
+  .nav-item:is(:focus-visible, [data-force="focus"]) .nav-layer {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .nav-bar {
+    opacity: 0;
+    transition:
+      translate 350ms var(--ease-bounce),
+      opacity 200ms var(--ease-standard);
+  }
+  .nav-bar[data-ready="false"] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .nav-item:is(:hover, [data-force="hover"]) {
+      translate: 0 -2px;
+    }
+    .nav-item:is(:hover, [data-force="hover"]) .nav-icon {
+      translate: 2px 0;
+    }
+    .nav-item[data-force="press"] {
+      scale: 0.95;
+    }
+    .nav-item:active {
+      scale: 0.95;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-standard);
+    }
+  }
+
+  /* Buttons: press shrinks to 95% for 120ms, then bounces back (Flip7). */
+  [data-slot="button"] {
+    transition:
+      background-color 150ms var(--ease-standard),
+      color 150ms var(--ease-standard),
+      border-color 150ms var(--ease-standard),
+      filter 150ms var(--ease-standard),
+      scale 300ms var(--ease-bounce);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="button"]:not(:disabled):active {
+      scale: 0.95;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-standard);
+    }
   }
 }
 

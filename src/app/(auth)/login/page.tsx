@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold text-foreground">Welcome back</h1>
+      <h1 className="font-heading text-page-title text-foreground">Welcome back</h1>
       <p className="mt-1 text-sm text-muted-foreground">Sign in to the StarTech Career CRM.</p>
       <LoginForm next={next} notice={key ? NOTICES[key] : undefined} />
     </>

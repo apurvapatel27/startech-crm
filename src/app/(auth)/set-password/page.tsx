@@ -13,7 +13,7 @@ export default async function SetPasswordPage() {
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold text-foreground">{first ? "Set your password" : "Change your password"}</h1>
+      <h1 className="font-heading text-page-title text-foreground">{first ? "Set your password" : "Change your password"}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {first
           ? `Hi ${session.profile.full_name.split(" ")[0]}, replace your temporary password before you start.`

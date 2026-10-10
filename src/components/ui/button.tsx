@@ -5,11 +5,17 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { tone as toneClasses, TONES, type Tone } from "@/lib/tones"
 
-// DESIGN.md §8: 12px-radius buttons in Roboto 500, like startechcareer.com; icon buttons stay round.
+// DESIGN.md §8: pill buttons in the theme's sans at 500 (Flip7). Primary fills add a gloss
+// highlight and a glow in their own colour; every button shrinks to 95% while pressed (globals.css).
+const GLOSS = [
+  "relative shadow-glow-primary disabled:shadow-none",
+  "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-linear-to-b before:from-white/20 before:to-transparent before:to-40% disabled:before:hidden",
+]
+
 const buttonVariants = cva(
   [
-    "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent font-medium whitespace-nowrap select-none",
-    "transition-[background-color,color,filter,border-color] duration-150 ease-standard outline-none",
+    "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-pill border border-transparent font-medium whitespace-nowrap select-none",
+    "outline-none",
     "focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     "disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground",
     "aria-invalid:ring-2 aria-invalid:ring-destructive/40",
@@ -51,6 +57,7 @@ const buttonVariants = cva(
         { variant: "ghost" as const, tone: t, className: toneClasses[t].ghost },
       ]),
       { variant: "default", className: toneClasses.primary.solid },
+      { variant: ["solid", "default"], tone: "primary", className: GLOSS },
       { variant: "secondary", className: toneClasses.secondary.solid },
       { variant: "destructive", className: toneClasses.destructive.solid },
     ],

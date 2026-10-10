@@ -19,7 +19,7 @@ import { StageBadge } from "./stage-badge"
 export type QueueRowLead = Pick<
   QueueLead,
   "id" | "full_name" | "phone_e164" | "university" | "visa_status" | "timezone" | "stage" | "attempts" | "next_follow_up_at"
-> & { owner_name?: string | null; linkedin_url?: string | null; dnc?: boolean }
+> & { owner_name?: string | null; linkedin_url?: string | null; dnc?: boolean; bucket?: QueueLead["bucket"] }
 
 type QueueRowProps = {
   rank: number
@@ -42,6 +42,8 @@ export function QueueRow({ rank, lead, now, showOwner, onOutcome, onOpen, onLogC
   const overdue = due !== null && new Date(due).getTime() < now.getTime() - 5 * 60_000
   const tz = lead.timezone ?? "America/New_York"
   const awake = inCallingHours(lead.timezone, now)
+  // Flip7 left accent bar for state: red when the follow-up is overdue, amber for warm leads.
+  const state = overdue ? "bg-destructive" : lead.bucket === "warm" ? "bg-warning" : null
   const secondary = [lead.university, lead.visa_status, showOwner ? lead.owner_name ?? "Unassigned" : null].filter(Boolean).join(" · ")
 
   return (
@@ -49,11 +51,12 @@ export function QueueRow({ rank, lead, now, showOwner, onOutcome, onOpen, onLogC
       data-lead-id={lead.id}
       aria-busy={pending || undefined}
       className={cn(
-        "flex flex-col gap-3 rounded-lg px-3 py-3 transition-[background-color,opacity] hover:bg-accent/50 sm:px-4",
+        "relative flex flex-col gap-3 rounded-lg px-3 py-3 transition-[background-color,opacity] hover:bg-accent/50 sm:px-4",
         pending && "pointer-events-none opacity-50",
         className,
       )}
     >
+      {state && <span aria-hidden data-testid="queue-state" className={cn("absolute inset-y-3 left-0 w-1 rounded-full", state)} />}
       <div className="flex items-center gap-3">
         <span className="w-5 shrink-0 text-center text-xs text-muted-foreground tabular">{rank}</span>
         <InitialsAvatar name={lead.full_name} />

@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-// DESIGN.md §8 "Cards": white surface, radius 10, soft shadow, 30px padding (20px below sm).
+// DESIGN.md §8 "Cards": card surface, theme radius and shadow, 30px padding (20px below sm).
 // `nested` cards (inside another card) use a 1px border instead of a shadow.
 function Card({
   className,
@@ -46,7 +46,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
   return (
     <h2
       data-slot="card-title"
-      className={cn("font-heading text-lg font-bold text-foreground", className)}
+      className={cn("font-heading text-card-title text-foreground", className)}
       {...props}
     />
   )

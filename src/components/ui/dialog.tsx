@@ -115,7 +115,7 @@ function DialogFooter({
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
-    <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-xl font-medium text-foreground", className)} {...props} />
+    <DialogPrimitive.Title data-slot="dialog-title" className={cn("font-heading text-card-title text-foreground", className)} {...props} />
   )
 }
 

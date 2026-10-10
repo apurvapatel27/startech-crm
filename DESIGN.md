@@ -9,6 +9,10 @@ reused. Where this document gives MaterialPro measurements for colour, type or r
 Claude Amber (light) and OSV (dark) themes; see [Themes](#themes-claude-amber-light-and-osv-dark). They
 win over every older value in this document.
 
+**Motion and type since 2026-10-10:** sidebar motion, heading weights and the button and card accents
+follow the Flip7 design system, adapted to the CRM's colours; see
+[Motion and type: Flip7](#motion-and-type-flip7). They win over older motion and type values below.
+
 All values below were measured from the live reference with Playwright (computed styles), not
 estimated from screenshots, unless marked *(est.)*.
 
@@ -44,14 +48,14 @@ stores the same colours as hex so `npm run check:contrast` can read them.
 - The logo: star mark with the coral "S" and the STARTECH / CAREER wordmark. The coral is fixed at
   `--color-logo #F9744B` in both themes.
 - The StarTech deep teal `#124D54`, used as the light secondary hue.
-- The serif page and card titles.
+- The serif page and card titles (until 2026-10-10; headings now use the theme sans at 800, see Flip7).
 - The faint-grid brand pattern, now tinted from each theme.
 
 | Token | Light (Claude Amber) | Dark (OSV) | Notes |
 |---|---|---|---|
 | Sans font | Outfit | DM Sans | `next/font/google`; switches with the theme |
 | Mono font | Geist Mono | Roboto Mono | not preloaded (rarely used) |
-| Title font | `ui-serif, Georgia…` 700 | same | both themes list this serif stack |
+| Title font | theme sans 800 (was `ui-serif, Georgia…` 700 until 2026-10-10) | same | see [Flip7](#motion-and-type-flip7) |
 | `--radius` | 16px (1rem) | 19.2px (1.2rem) | `rounded-lg`; the rest of the scale is a multiple (§4) |
 | Canvas `--background` | `#FAF9F5` | `#0C0A08` | |
 | Card `--card` | `#F5F4EF` | `#1B1917` | OSV's 6% white flattened onto the canvas |
@@ -97,6 +101,86 @@ kept in `localStorage` so the first paint is right (§14).
 
 ---
 
+## Motion and type: Flip7
+
+Since 2026-10-10 the sidebar's motion, the text weights and the primary buttons follow
+[reference/flip7-card-game-DESIGN.md](reference/flip7-card-game-DESIGN.md). Flip7 is a 375px mini-program
+written in rpx, converted at 2rpx = 1px. It has no sidebar, so its button, card, elevation and animation
+rules were adapted. Colours, themes, layout and screens didn't change.
+
+**Rules**
+- Bounce easing `--ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1)` on transforms only; colour and
+  opacity use the standard easing.
+- Every micro-interaction is 500ms or less.
+- Only `transform` (`translate`, `scale`) and `opacity` animate, never width or position. The
+  collapsing sidebar and the page beside it move with transforms too (see below).
+- Interactive elements glow in their own colour, never plain black: `--shadow-glow-primary` (primary
+  at 35%, 0 2px 10px) and `--shadow-glow-nav` (sidebar primary at 30%).
+- `prefers-reduced-motion`: no bounce, lift, press or stagger; states change instantly.
+- No confetti, crown or pulse effects on working screens.
+
+**Sidebar nav items**
+
+| State | Look and motion |
+|---|---|
+| Rest | pill, min height 40px, 20px icon + 14/500 label |
+| Hover | lifts 2px, pill tint (`sidebar-accent`) with the nav glow, icon nudges 2px right; 300ms bounce |
+| Press | shrinks to 95% in 120ms, bounces back in 300ms |
+| Current page | solid `sidebar-primary` pill with the nav glow, plus a 4×24px rounded accent bar at the sidebar's left edge |
+| Focus-visible | the pill shows with a 2px `ring` outline, 2px offset |
+
+- The accent bar is **one element** per sidebar. It slides between items (350ms bounce) when the page
+  changes and fades out on pages that aren't in the nav.
+- The pill is drawn by two layers that fade in and out: full width when open, a 48px rail pill when
+  collapsed. Their glow is part of the layer, so hover only animates opacity.
+- Section labels (OVERVIEW, CALLING…): 10px, extra-bold 800, uppercase, letter-spacing 0.12em, muted,
+  with a 1.5px dashed rule under each label (Flip7 "section titles").
+
+**Collapse and open**
+- Desktop (lg and up): the hamburger collapses the sidebar to a **72px icon rail**.
+  - The aside slides left behind its own clip while its contents slide right by the same amount, so the
+    icons stay still and only the edge moves (350ms bounce).
+  - The aside reaches 32px past the screen edge so the overshoot never shows a gap. It uses
+    `overflow: clip`, so focusing a clipped link can't scroll it sideways.
+  - Labels fade (200ms) and slide out 8px. In the rail, each item shows its label as a tooltip on hover
+    or focus, and the calls-due count sits on the icon.
+  - The page jumps to its new width, then slides from its old place (FLIP), so it moves with the edge.
+  - The state is saved per user in `profiles.sidebar_collapsed`, like the theme, so it follows them.
+- Phones and tablets (below lg): the sidebar is a drawer from the left over the dimmed overlay.
+  - Items and section labels enter one after another, 30ms apart, each fading in from 8px left
+    (280ms bounce).
+  - It closes on an overlay tap, a swipe left (60px or more), or picking a page.
+
+**Text** (theme fonts unchanged: Outfit in light, DM Sans in dark)
+
+| Role | Token | Size / line-height | Weight | Letter-spacing |
+|---|---|---|---|---|
+| Page title, auth heading, profile name | `text-page-title` | 24 / 32px | 800 | 0.02em |
+| Card, dialog and drawer title, lead name | `text-card-title` | 18 / 26px | 800 | 0.01em |
+| KPI number (stat cards, KPI strips) | `text-display` | 36 / 40px | 800 | normal |
+| Body | `text-sm` | 14 / 21px | 500 | normal |
+| Small | `text-xs` | 12px | 500 | normal |
+| Extra small | `text-2xs` | 10 / 14px | 500 | normal |
+
+- Headings use the theme's sans (the serif title stack is retired). Body text keeps normal
+  letter-spacing for readability.
+- Register custom sizes in `src/lib/utils.ts`. Otherwise `cn()` treats `text-card-title` as a colour and
+  drops it next to `text-foreground`.
+
+**Buttons and cards**
+- All buttons are pills.
+- Primary fills add a gloss (white 20% fading out by 40% of the height, so it stays above the text)
+  and the primary glow.
+- Every button shrinks to 95% while pressed and bounces back.
+- Stat cards, each KPI strip cell and queue rows carry a **4px left accent bar** in their state colour:
+  - the card's tone (warm = warning, overdue = destructive, done = success);
+  - queue rows: red when the follow-up is overdue, amber for warm leads.
+
+The styleguide's **Motion** section shows each nav state, a working sidebar with collapse, button press
+and the timing table.
+
+---
+
 ## 0. Brand theme (startechcareer.com)
 
 *History: the first theme, used until 2026-10-09. The logo and the deep teal still come from here; the
@@ -136,7 +220,7 @@ Warm and calm. In light mode (Claude Amber), the **top bar and sidebar are warm 
 a soft shadow and 16px corners. In dark mode (OSV), surfaces are **near-black with a warm tint**,
 the action colour is orange, the active nav pill is gold, and hover is a teal tint. Colour is mostly
 used as **soft tints** with darker (or, in dark mode, lighter) same-hue text. Type is **Outfit**
-(light) or **DM Sans** (dark), with **bold serif page and card titles** from startechcareer.com.
+(light) or **DM Sans** (dark), with **extra-bold 800 titles** with slight letter-spacing (Flip7, since 2026-10-10).
 
 ---
 
@@ -162,7 +246,7 @@ used as **soft tints** with darker (or, in dark mode, lighter) same-hue text. Ty
 |---|---|
 | Top bar | 64px tall, `bg-topbar` (the theme's sidebar colour) with a 1px bottom border, 20px icons in `topbar-foreground`, full width above the sidebar |
 | Logo zone | 256px wide, left of the top bar, star mark (outline in the bar's text colour, coral S) + STARTECH wordmark |
-| Sidebar | 256px fixed, white surface, shadow `1px 0 20px rgba(0,0,0,.08)`; nav list is 224px wide with 16px side margins |
+| Sidebar | 256px fixed (72px icon rail when collapsed, saved per user), theme sidebar surface with a 1px edge; nav list is 232px wide with 12px side margins (see [Flip7](#motion-and-type-flip7)) |
 | Sidebar profile banner | 256 × ~143px image banner with 50px avatar, name in white on a dark translucent strip, dropdown caret. **We replace the mountain illustration** with the brand pattern: the theme's darkest tones, a glow in its accent colour and the site's faint grid. |
 | Content container | Boxed: `max-width: 1200px`, `padding: 0 24px`, centred in the space right of the sidebar |
 | Page header | Title 18/500 + breadcrumb 14px (muted parent, `›` chevron, current page in body text). Right side: two **mini-stats** (12px muted label, 18px coloured value, small bar sparkline). Height ~70px; 24px gap below |
@@ -263,7 +347,7 @@ in tables and KPIs *(our addition)*.
 | Chip / tag | 11–12px | 400 | tinted | status chips, kanban tags |
 | Chart axis | 11px *(est.)* | 400 | muted | |
 
-Headings use sentence/title case. No letter-spacing changes anywhere.
+Headings use sentence/title case. Since 2026-10-10 headings are extra-bold 800 with letter-spacing and body text is 500; see [Motion and type: Flip7](#motion-and-type-flip7), which wins over this table.
 
 ---
 
@@ -331,7 +415,10 @@ Each hue has four tokens:
 
 ## 8. Components
 
-### Buttons: theme radius, sans 500, no uppercase (icon buttons round)
+### Buttons: pills, sans 500, no uppercase (icon buttons round)
+
+Since 2026-10-10: pill shape for every button; primary adds gloss and a coloured glow; pressed = 95%
+([Flip7](#motion-and-type-flip7)).
 
 | Variant | Style |
 |---|---|
@@ -378,8 +465,9 @@ Each hue has four tokens:
 - **Segmented KPI card**: one card split into 4 equal cells by 1px vertical dividers; each cell has a
   centred 18/500 label, a small bar sparkline (8 thin rounded bars in one series colour), and a
   bottom strip separated by a 1px divider with the 16/500 number.
-- **Stat card**: title, big 30/500 coloured number, muted "10% increased" line, a donut/ring chart
-  on the right.
+- **Stat card**: title, big coloured number (36/800 since 2026-10-10), muted "10% increased" line, a
+  donut/ring chart on the right.
+- Stat cards and KPI strip cells have a 4px left accent bar in their tone ([Flip7](#motion-and-type-flip7)).
 
 ### Tables (TanStack Table, styled like "Row selection table")
 
@@ -501,8 +589,8 @@ Example: "No calls due right now. You're all caught up. Next follow-up at 7:30 p
 
 | Element | Hover | Selected / active | Focus-visible |
 |---|---|---|---|
-| Sidebar item | `sidebar-accent` bg and text | **solid `sidebar-primary` pill** | 2px ring |
-| Button | darken / deepen tint | — | 2px `primary/40` ring, 2px offset |
+| Sidebar item | `sidebar-accent` pill with nav glow, lift 2px, icon nudge | **solid `sidebar-primary` pill** with glow + sliding accent bar | pill + 2px `ring` outline |
+| Button | darken / deepen tint; pressed 95% | — | 2px `primary/40` ring, 2px offset |
 | Table row | `primary-soft` 50% | `primary-soft` | row outline |
 | List row (contacts) | `primary-soft` 50% | `primary-soft` bg | ring |
 | Input | border darkens slightly | — | `brand` border + 1px ring |
@@ -514,13 +602,17 @@ Example: "No calls due right now. You're all caught up. Next follow-up at 7:30 p
 
 ## 13. Motion
 
+Sidebar, nav and button motion follow [Motion and type: Flip7](#motion-and-type-flip7) (bounce easing,
+timing table in the styleguide's Motion section). Everything else:
+
 - Standard easing `cubic-bezier(0.4, 0, 0.2, 1)`.
 - Colour/background transitions 150ms; shadow 300ms.
 - Drawers/sheets: slide 225ms in, 195ms out. Dialogs: fade + scale 0.96→1, 200ms.
 - Dropdowns: fade + 4px slide, 150ms.
 - Notification dot pulse: 1.5s infinite.
 - The reference uses the MUI click ripple; we don't reproduce it (fast colour change instead).
-- `prefers-reduced-motion` turns off all non-essential motion.
+- `prefers-reduced-motion` turns off all non-essential motion: transitions and animations become instant,
+  and the lift, press and stagger don't apply at all.
 
 ---
 

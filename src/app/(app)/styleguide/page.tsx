@@ -11,6 +11,7 @@ import { FeedbackSection } from "./_sections/feedback"
 import { FormsSection } from "./_sections/forms"
 import { FoundationsSection } from "./_sections/foundations"
 import { KanbanSection } from "./_sections/kanban"
+import { MotionSection } from "./_sections/motion"
 import { NavigationSection } from "./_sections/navigation"
 import { OverlaysSection } from "./_sections/overlays"
 import { TableSection } from "./_sections/table"
@@ -25,6 +26,7 @@ const TOC = [
   { id: "cards", label: "Cards" },
   { id: "table", label: "Table" },
   { id: "navigation", label: "Navigation" },
+  { id: "motion", label: "Motion" },
   { id: "overlays", label: "Overlays" },
   { id: "feedback", label: "Feedback" },
   { id: "lists", label: "Lists" },
@@ -58,6 +60,7 @@ export default function StyleguidePage() {
         <CardsSection />
         <TableSection />
         <NavigationSection />
+        <MotionSection />
         <OverlaysSection />
         <FeedbackSection />
         <DataDisplaySection />

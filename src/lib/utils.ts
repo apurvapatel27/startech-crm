@@ -5,8 +5,8 @@ import { createCn } from "cn/config"
 export const cn = createCn({
   extend: {
     classGroups: {
-      "font-size": [{ text: ["2xs"] }],
-      shadow: [{ shadow: ["card", "popover", "dialog", "sidebar"] }],
+      "font-size": [{ text: ["2xs", "page-title", "card-title", "display"] }],
+      shadow: [{ shadow: ["card", "popover", "dialog", "sidebar", "glow-primary", "glow-nav"] }],
       rounded: [{ rounded: ["pill"] }],
     },
   },
