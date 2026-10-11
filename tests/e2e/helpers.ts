@@ -71,8 +71,11 @@ export type DbRole = keyof typeof ROLE_LABEL
 export const pickRole = (page: Page, role: DbRole) =>
   page.getByTestId("role-picker").getByText(ROLE_LABEL[role], { exact: true }).click()
 
-/** Signs in through the login page. The role card defaults to the test user's real role. */
-export async function signIn(page: Page, email: string, password: string, role?: DbRole) {
+/**
+ * Signs in through the login page. The role card defaults to the test user's real role.
+ * `remember` sets the "Remember me" box; left out, the box stays as the device last had it.
+ */
+export async function signIn(page: Page, email: string, password: string, role?: DbRole, { remember }: { remember?: boolean } = {}) {
   await page.goto("/login")
   await page.locator('[data-testid="login-form"][data-hydrated="true"]').waitFor()
   const pick = role ?? Object.values(USERS).find((u) => u.email === email)?.role
@@ -80,6 +83,7 @@ export async function signIn(page: Page, email: string, password: string, role?:
   await pickRole(page, pick)
   await page.locator("#email").fill(email)
   await page.locator("#password").fill(password)
+  if (remember !== undefined) await page.getByRole("checkbox", { name: "Remember me" }).setChecked(remember)
   await page.getByRole("button", { name: /^sign in$/i }).click()
 }
 

@@ -1,10 +1,11 @@
 "use server"
 
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { homeFor, isRole, LOGIN_ROLE_LABEL } from "@/lib/roles"
+import { FORGET, REMEMBER_COOKIE } from "@/lib/supabase/remember"
 import { createAdminClient, createClient, createRecoveryClient } from "@/lib/supabase/server"
 
 export type FormState = { error?: string; done?: boolean; email?: string; role?: string } | undefined
@@ -23,7 +24,8 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
   const picked = form.get("role")
   if (!isRole(picked)) return { error: "Choose your role first.", email: parsed.data.email }
 
-  const supabase = await createClient()
+  const remember = form.get("remember") === "on"
+  const supabase = await createClient({ remember })
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data)
   if (error || !data.user) {
     const banned = error?.code === "user_banned" || /banned/i.test(error?.message ?? "")
@@ -53,6 +55,10 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
     const article = /^[AEIOU]/.test(real) ? "an" : "a"
     return { error: `This account is ${article} ${real} account. Choose ${real} to sign in.`, email: parsed.data.email, role: picked }
   }
+  // "Remember me" off: this marker and the auth cookies are session cookies (see remember.ts).
+  const cookieStore = await cookies()
+  if (remember) cookieStore.delete(REMEMBER_COOKIE)
+  else cookieStore.set(REMEMBER_COOKIE, FORGET, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" })
   if (profile.must_change_password) redirect("/set-password")
   redirect(safeNext(form.get("next")) ?? homeFor(profile.role))
 }

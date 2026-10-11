@@ -13,6 +13,8 @@ const NOTICES: Record<string, { tone: "destructive" | "success" | "info"; text: 
   signed_out: { tone: "success", text: "You're signed out." },
 }
 
+// DESIGN.md §16 "Login": the split-screen sign-in with the StarTech image. Its own route group, so
+// it doesn't get the (auth) layout that the password pages share.
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams
   const session = await getSession()
@@ -21,11 +23,5 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const key = typeof params.error === "string" ? params.error : params.signed_out ? "signed_out" : null
   const next = typeof params.next === "string" ? params.next : undefined
 
-  return (
-    <>
-      <h1 className="font-heading text-page-title text-foreground">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Sign in to the StarTech Career CRM.</p>
-      <LoginForm next={next} notice={key ? NOTICES[key] : undefined} />
-    </>
-  )
+  return <LoginForm next={next} notice={key ? NOTICES[key] : undefined} />
 }

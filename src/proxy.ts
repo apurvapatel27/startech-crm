@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 import type { Database } from "@/lib/database.types"
+import { authCookieOptions, isRemembered } from "@/lib/supabase/remember"
 import { areaForPath, can, homeFor, settingsHomeFor } from "@/lib/roles"
 
 // Runs before every page and API route:
@@ -19,6 +20,7 @@ const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/auth/", "/api
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   let response = NextResponse.next({ request })
+  const remember = isRemembered(request.cookies)
 
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,7 +31,7 @@ export async function proxy(request: NextRequest) {
         setAll(cookiesToSet) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value)
           response = NextResponse.next({ request })
-          for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options)
+          for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, authCookieOptions(options, remember))
         },
       },
     },
