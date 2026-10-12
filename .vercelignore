@@ -10,3 +10,6 @@ tests/e2e/.state.json
 tests/e2e/.report
 tests/e2e/.results
 .provision-*.log
+# The Google service-account key goes to Vercel as an env var (base64), never as a file.
+google-key.json
+google-key*.json
