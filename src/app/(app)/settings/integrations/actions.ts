@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { must, run, type Result } from "@/lib/action-result"
 import { autoMap, IMPORT_FIELDS, type Mapping } from "@/lib/import-fields"
+import { nameStats, type NameStats } from "@/lib/import-row"
 import { ActionError, requireAction } from "@/lib/session"
 import { getSpreadsheet, getValues, parseSpreadsheetUrl, serviceAccountEmail, SheetsError, type Tab } from "@/lib/sheets/google"
 import { findHeader, mappableHeaders, resolveMapping, type SavedMapping } from "@/lib/sheets/plan"
@@ -43,11 +44,12 @@ export async function inspectSheet(input: { url: string }): Promise<Result<Sheet
   })
 }
 
-export type TabPreview = { headers: string[]; preview: string[][]; total: number; mapping: Mapping }
+/** `names` says, per column, how many rows look like a person's name (for the name column check). */
+export type TabPreview = { headers: string[]; preview: string[][]; total: number; mapping: Mapping; names: NameStats[] }
 
 const tabInput = z.object({ spreadsheetId: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/), sheetId: z.number().int().min(0) })
 
-/** Headers (without the CRM's own columns), the first rows, and a mapping to start from. */
+/** Headers (without the CRM's own columns), the first rows, a mapping to start from, and name stats over every row. */
 export async function previewTab(input: z.input<typeof tabInput> & { saved?: SavedMapping }): Promise<Result<TabPreview>> {
   return run(async () => {
     await admin()
@@ -63,7 +65,7 @@ export async function previewTab(input: z.input<typeof tabInput> & { saved?: Sav
     const body = grid.slice(header.headerIndex + 1).filter((r) => r.some((c) => c !== ""))
     const preview = body.slice(0, 8).map((r) => cols.map((c) => r[c.i] ?? ""))
     const mapping = input.saved ? resolveMapping(headers, input.saved).mapping : autoMap(headers)
-    return { headers, preview, total: body.length, mapping }
+    return { headers, preview, total: body.length, mapping, names: nameStats(body, cols.map((c) => c.i)) }
   })
 }
 

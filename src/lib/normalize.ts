@@ -1,9 +1,21 @@
 // Contact clean-up shared by imports, the lead editor and duplicate checks.
 
-/** Lowercased, trimmed email, or null when it doesn't look like an email. */
+// Cells people type when there's nothing to put: N/A, NA, none, null, unknown, dashes, "?".
+const PLACEHOLDER = /^(?:n\s*\.?\s*\/?\s*a\.?|none|nil|null|unknown|not (?:available|applicable)|no (?:email|phone|number)|[-–—_.?]+)$/i
+
+/** The cell's trimmed text, or "" when it's a placeholder like "N/A" or "—". */
+export function cellText(raw: unknown): string {
+  const s = raw === null || raw === undefined ? "" : String(raw).trim()
+  return PLACEHOLDER.test(s) ? "" : s
+}
+
+/** Lowercased email with stray spaces removed ("ana@gmail. com"), or null when it doesn't look like an email. */
 export function normalizeEmail(raw: unknown): string | null {
   if (raw === null || raw === undefined) return null
-  const s = String(raw).trim().toLowerCase().replace(/^mailto:/, "")
+  const s = String(raw)
+    .replace(/\s+/g, "")
+    .toLowerCase()
+    .replace(/^mailto:/, "")
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 320 ? s : null
 }
 

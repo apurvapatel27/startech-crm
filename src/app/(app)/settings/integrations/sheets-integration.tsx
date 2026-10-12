@@ -32,6 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Json } from "@/lib/database.types"
 import { formatClock, formatDay } from "@/lib/format"
 import { hasContact, hasName, type Mapping } from "@/lib/import-fields"
+import { nameColumnProblems } from "@/lib/import-row"
 import { cn } from "@/lib/utils"
 import { createVendor } from "../vendors/actions"
 import {
@@ -609,7 +610,9 @@ function MapForm({
   const [error, setError] = React.useState<string | null>(null)
   const [busy, start] = React.useTransition()
   const [savingVendor, startVendor] = React.useTransition()
-  const ready = hasName(mapping) && hasContact(mapping) && !!vendorId && vendorId !== NEW_VENDOR && !!listName.trim()
+  // A missing name or contact column, or a name column that isn't names, blocks saving (the fields show why).
+  const mappingOk = hasName(mapping) && hasContact(mapping) && nameColumnProblems(mapping, table.names, table.total).length === 0
+  const ready = mappingOk && !!vendorId && vendorId !== NEW_VENDOR && !!listName.trim()
 
   // A different tab brings its own headers.
   const [shown, setShown] = React.useState(table)
@@ -711,7 +714,16 @@ function MapForm({
               added.
             </p>
           </div>
-          <MappingFields headers={table.headers} preview={table.preview} mapping={mapping} onChange={setMapping} disabled={busy} skipLabel="Don't sync" />
+          <MappingFields
+            headers={table.headers}
+            preview={table.preview}
+            mapping={mapping}
+            onChange={setMapping}
+            disabled={busy}
+            skipLabel="Don't sync"
+            names={table.names}
+            rows={table.total}
+          />
         </section>
 
         <section className="flex flex-col gap-2">
@@ -740,7 +752,7 @@ function MapForm({
             </Button>
           </DialogClose>
         )}
-        <Button type="submit" disabled={busy || (tried && !ready)} data-testid="save-sync">
+        <Button type="submit" disabled={busy || !mappingOk || (tried && !ready)} data-testid="save-sync">
           {busy && <Loader2Icon className="animate-spin" />}
           {submitLabel}
         </Button>

@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { hasContact, hasName, IMPORT_FIELDS, type ImportField, type Mapping } from "@/lib/import-fields"
+import { nameColumnProblems, type NameStats } from "@/lib/import-row"
 import { cn } from "@/lib/utils"
 
 // The column matching used by Import and by Google Sheet sync: one picker per CRM field,
@@ -25,6 +26,8 @@ export function MappingFields({
   onChange,
   disabled,
   skipLabel = "Don't import",
+  names,
+  rows = 0,
 }: {
   headers: string[]
   preview: string[][]
@@ -32,9 +35,13 @@ export function MappingFields({
   onChange: (m: Mapping) => void
   disabled?: boolean
   skipLabel?: string
+  /** Name stats per column over all `rows` (Google Sheet sync); without them the name columns aren't checked. */
+  names?: NameStats[]
+  rows?: number
 }) {
   const nameOk = hasName(mapping)
   const contactOk = hasContact(mapping)
+  const nameProblems = names ? nameColumnProblems(mapping, names, rows) : []
   const sample = (col: number) => preview.map((r) => r[col]).find((v) => v) ?? ""
   const usedBy = fieldFor(mapping)
 
@@ -55,6 +62,23 @@ export function MappingFields({
           <AlertDescription>Every lead needs a name and at least one of phone or email.</AlertDescription>
         </Alert>
       )}
+      {nameProblems.map(({ field, column, reason }) => {
+        const label = IMPORT_FIELDS.find((f) => f.key === field)!.label
+        return (
+          <Alert key={field} tone="warning" data-testid="name-column-warning">
+            <AlertTriangleIcon />
+            <AlertTitle>
+              “{headers[column]}” doesn’t look like {field === "full_name" ? "names" : `${label.toLowerCase()}s`}
+            </AlertTitle>
+            <AlertDescription>
+              {reason === "few"
+                ? "Most of its rows aren’t a person’s name."
+                : "The same few values repeat down the column, like a list or team name."}{" "}
+              Pick the column with each person’s name for {label}, or set it to “{skipLabel}”.
+            </AlertDescription>
+          </Alert>
+        )
+      })}
       <div className="grid gap-x-6 gap-y-4 md:grid-cols-2" data-testid="column-mapping">
         {IMPORT_FIELDS.map((f) => {
           const col = mapping[f.key]

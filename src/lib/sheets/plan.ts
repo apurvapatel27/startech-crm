@@ -4,7 +4,7 @@
 
 import { IMPORT_FIELDS, type CleanRow, type ImportField, type Mapping } from "../import-fields"
 import { cleanRow, missingReason } from "../import-row"
-import { cleanLinkedIn, cleanText, normalizeEmail } from "../normalize"
+import { cellText, cleanLinkedIn, cleanText, normalizeEmail } from "../normalize"
 import { OUTCOME_LABEL } from "../outcomes"
 import { areaInfo, normalizePhone } from "../phone"
 import { isStageKey, stageLabel } from "../stages"
@@ -87,7 +87,7 @@ export type RowPlan =
  * Empty cells never clear the CRM, and values that don't clean up (a bad phone) are problems.
  */
 export function contactPatch(raw: string[], mapping: Mapping, lead: ContactFields): { patch: ContactPatch; problems: string[] } {
-  const at = (i: number | null) => (i === null ? "" : (raw[i] ?? "").trim())
+  const at = (i: number | null) => (i === null ? "" : cellText(raw[i]))
   const patch: ContactPatch = {}
   const problems: string[] = []
 

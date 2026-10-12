@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
 
 import { autoMap } from "../../src/lib/import-fields"
-import { CRM_COLUMNS, crmColumns, findHeader, planRows, resolveMapping, statusCells, toSavedMapping, writeBack, type LinkedLead } from "../../src/lib/sheets/plan"
+import { cleanRow, looksLikeName, missingReason, nameColumnProblems, nameStats } from "../../src/lib/import-row"
+import { contactPatch, CRM_COLUMNS, crmColumns, findHeader, planRows, resolveMapping, statusCells, toSavedMapping, writeBack, type LinkedLead } from "../../src/lib/sheets/plan"
 import { clearTab, readTab, sheetIds, tabTitle, writeCells } from "./google"
 import { adminClient, apiAs, authFile, state } from "./helpers"
 
@@ -96,6 +97,38 @@ test.describe("Sheet sync planner", () => {
     const [plan] = planRows({ grid: [headers, r], headerIndex: 0, mapping, crm, linked: new Map([[LEAD_ID, lead]]) })
     expect(plan).toMatchObject({ kind: "linked", patch: {} })
     expect(plan!.kind === "linked" && plan.problems).toHaveLength(3)
+  })
+
+  test("placeholders like N/A count as empty, and stray spaces leave emails", () => {
+    const m = autoMap(["Name", "Phone", "Email", "LinkedIn", "University", "Notes", "Status"])
+    const row = cleanRow(["Ana", "N/A", "Ana@Gmail. com", "—", "-", "n.a.", "NA"], m)
+    expect(row).toMatchObject({ full_name: "Ana", phone_e164: null, email: "ana@gmail.com", linkedin_url: null, university: null, notes: null })
+    // In Call status "NA" still means no answer.
+    expect(row.stage).toBe("attempting")
+    expect(missingReason(cleanRow(["Ben", "N/A", "none"], m), ["Ben", "N/A", "none"], m)).toBe("No phone or email")
+
+    // A linked row with placeholders reports nothing and changes nothing.
+    const lead: LinkedLead = { id: LEAD_ID, full_name: "Ana", phone_e164: "+16175550161", email: "ana@gmail.com", linkedin_url: null, university: null }
+    expect(contactPatch(["Ana", "–", "N/A", "none", "?"], m, lead)).toEqual({ patch: {}, problems: [] })
+    expect(contactPatch(["Ana", "", "ana@gmail. com"], m, lead)).toEqual({ patch: {}, problems: [] })
+  })
+
+  test("flags name columns that aren't people's names", () => {
+    const sheet = [
+      ["Name", "Lead stage", "Lead type", "Notes"],
+      ...Array.from({ length: 12 }, (_, i) => [`Person ${"ABCDEFGHIJKL"[i]} Smith`, i < 2 ? "Follow UP" : "", "Cold Leads", i % 3 ? "" : "Asked about fees"]),
+    ]
+    const body = sheet.slice(1)
+    const names = nameStats(body, [0, 1, 2, 3])
+    const problems = (m: Partial<Record<"full_name" | "first_name" | "last_name", number>>) =>
+      nameColumnProblems({ ...autoMap([]), ...m }, names, body.length).map((p) => [p.field, p.reason])
+
+    expect(problems({ full_name: 0 })).toEqual([])
+    expect(problems({ full_name: 3 })).toEqual([["full_name", "few"]])
+    expect(problems({ full_name: 2 })).toEqual([["full_name", "same"]])
+    expect(problems({ first_name: 0, last_name: 1 })).toEqual([["last_name", "few"]])
+    expect(["Ana María O’Neil", "Li Wei", "DNR", "Send Mail"].map(looksLikeName)).toEqual([true, true, true, true])
+    expect(["Follow UP", "Not interested", "N/A", "ana@x.com", "617-555-0161", "linkedin.com/in/ana"].map(looksLikeName)).toEqual([false, false, false, false, false, false])
   })
 
   test("writes back only the CRM columns that change, with readable values", () => {
