@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import { autoMap } from "../../src/lib/import-fields"
 import { cleanRow, looksLikeName, missingReason, nameColumnProblems, nameStats } from "../../src/lib/import-row"
 import { contactPatch, CRM_COLUMNS, crmColumns, findHeader, planRows, resolveMapping, statusCells, toSavedMapping, writeBack, type LinkedLead } from "../../src/lib/sheets/plan"
+import { parseForm, syncInput, tabInput } from "../../src/lib/sheets/sync-input"
 import { clearTab, readTab, sheetIds, tabTitle, writeCells } from "./google"
 import { adminClient, apiAs, authFile, state } from "./helpers"
 
@@ -131,6 +132,37 @@ test.describe("Sheet sync planner", () => {
     expect(["Follow UP", "Not interested", "N/A", "ana@x.com", "617-555-0161", "linkedin.com/in/ana"].map(looksLikeName)).toEqual([false, false, false, false, false, false])
   })
 
+  test("the connect form's fields left as Don't sync are allowed, and problems name the field", () => {
+    const spreadsheetId = "1TOOp1QxN8X2jeEODYT_TuzbQzxpelSyQdDmuSHF0Iec"
+    const schema = tabInput.extend(syncInput.shape)
+    const unmapped = { first_name: "", last_name: "", university: "", grad_date: "", visa_status: "", call_status: "" }
+    const ok = parseForm(schema, {
+      spreadsheetId,
+      sheetId: 0,
+      vendorId: null,
+      listName: " Cold leads ",
+      mapping: { full_name: "Name", phone: "Number", email: "E Mail", linkedin: "Linkedin URL", target_role: "", notes: "Note", ...unmapped },
+    })
+    // Empty fields are dropped, so the saved mapping only names mapped columns.
+    expect(ok).toEqual({
+      ok: true,
+      data: { spreadsheetId, sheetId: 0, vendorId: null, listName: "Cold leads", mapping: { full_name: "Name", phone: "Number", email: "E Mail", linkedin: "Linkedin URL", notes: "Note" } },
+    })
+    // Fields that aren't sent at all are fine too.
+    expect(parseForm(schema, { spreadsheetId, sheetId: 0, vendorId: null, listName: "L", mapping: { full_name: "Name", email: "E Mail" } }).ok).toBe(true)
+
+    const problem = (input: Record<string, unknown>) => {
+      const res = parseForm(schema, { spreadsheetId, sheetId: 0, vendorId: null, listName: "L", mapping: { full_name: "Name", phone: "Number" }, ...input })
+      return res.ok ? null : { field: res.field, error: res.error }
+    }
+    expect(problem({ mapping: { phone: "Number", ...unmapped } })).toEqual({ field: "map-full_name", error: "Full name: pick the column with each person's name." })
+    expect(problem({ mapping: { full_name: "Name", phone: "", email: "" } })).toEqual({ field: "map-phone", error: "Phone or Email: pick at least one of them." })
+    expect(problem({ mapping: { full_name: "Name", phone: 7 } })).toEqual({ field: "map-phone", error: `Phone: pick a column from the sheet, or set it to "Don't sync".` })
+    expect(problem({ vendorId: "not-a-vendor" })).toMatchObject({ field: "sync-vendor", error: expect.stringMatching(/^Vendor:/) })
+    expect(problem({ listName: "  " })).toMatchObject({ field: "sync-list", error: expect.stringMatching(/^List name:/) })
+    expect(problem({ sheetId: undefined })).toMatchObject({ field: "sheet-tab", error: "Tab: pick the tab to sync." })
+  })
+
   test("writes back only the CRM columns that change, with readable values", () => {
     const cells = statusCells(LEAD_ID, { stage: "consultation_booked", owner_name: "Priya", next_follow_up_at: "2026-10-09T18:30:00Z", last_outcome: "callback" })
     expect(cells).toMatchObject({ "CRM ID": LEAD_ID, "CRM Stage": "Consultation booked", "CRM Owner": "Priya", "CRM Next follow-up": "Oct 9, 2026, 2:30 PM ET" })
@@ -230,6 +262,10 @@ test.describe("Google Sheet round trip", () => {
     await dialog.getByTestId("open-sheet").click()
     await expect(dialog.getByTestId("column-mapping")).toBeVisible({ timeout: 30_000 })
     await expect(dialog.getByTestId("sheet-preview")).toContainText("E2E Sheet Ana")
+    // Fields without a column stay "Don't sync"; connecting with them must work.
+    for (const field of ["First name", "Last name", "Graduation date", "Call status"]) {
+      await expect(dialog.getByRole("combobox", { name: field, exact: true })).toHaveText("Don't sync")
+    }
 
     await dialog.getByRole("combobox", { name: "Vendor" }).click()
     await page.getByRole("option", { name: "New vendor…" }).click()

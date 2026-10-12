@@ -28,6 +28,7 @@ export function MappingFields({
   skipLabel = "Don't import",
   names,
   rows = 0,
+  errors,
 }: {
   headers: string[]
   preview: string[][]
@@ -38,6 +39,8 @@ export function MappingFields({
   /** Name stats per column over all `rows` (Google Sheet sync); without them the name columns aren't checked. */
   names?: NameStats[]
   rows?: number
+  /** Messages to show under fields, e.g. from a save the server refused. */
+  errors?: Partial<Record<ImportField, string>>
 }) {
   const nameOk = hasName(mapping)
   const contactOk = hasContact(mapping)
@@ -84,9 +87,20 @@ export function MappingFields({
           const col = mapping[f.key]
           const required = f.key === "full_name" ? !nameOk : f.key === "phone" || f.key === "email" ? !contactOk : false
           return (
-            <Field key={f.key} label={f.label} htmlFor={`map-${f.key}`} hint={col !== null && sample(col) ? `e.g. ${sample(col).slice(0, 60)}` : "hint" in f ? f.hint : undefined}>
+            <Field
+              key={f.key}
+              label={f.label}
+              htmlFor={`map-${f.key}`}
+              error={errors?.[f.key]}
+              hint={col !== null && sample(col) ? `e.g. ${sample(col).slice(0, 60)}` : "hint" in f ? f.hint : undefined}
+            >
               <Select value={col === null ? "none" : String(col)} onValueChange={(v) => set(f.key, v === "none" ? null : Number(v))} disabled={disabled}>
-                <SelectTrigger id={`map-${f.key}`} className={cn("w-full", required && "border-warning")} aria-describedby={`map-${f.key}-message`}>
+                <SelectTrigger
+                  id={`map-${f.key}`}
+                  className={cn("w-full", required && "border-warning")}
+                  aria-describedby={`map-${f.key}-message`}
+                  aria-invalid={errors?.[f.key] ? true : undefined}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

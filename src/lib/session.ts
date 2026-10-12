@@ -54,7 +54,14 @@ export async function requireAction(action: Action | Area): Promise<Session> {
   return session
 }
 
-export class ActionError extends Error {}
+/** A message for the person using the app; `field` is the id of the form control it's about, when there is one. */
+export class ActionError extends Error {
+  field?: string
+  constructor(message: string, field?: string) {
+    super(message)
+    this.field = field
+  }
+}
 
 const AREAS = new Set<string>([
   "dashboard",

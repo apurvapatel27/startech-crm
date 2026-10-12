@@ -4,12 +4,13 @@ import { refresh } from "next/cache"
 import { z } from "zod"
 
 import { must, run, type Result } from "@/lib/action-result"
-import { autoMap, IMPORT_FIELDS, type Mapping } from "@/lib/import-fields"
+import { autoMap, type Mapping } from "@/lib/import-fields"
 import { nameStats, type NameStats } from "@/lib/import-row"
 import { ActionError, requireAction } from "@/lib/session"
 import { getSpreadsheet, getValues, parseSpreadsheetUrl, serviceAccountEmail, SheetsError, type Tab } from "@/lib/sheets/google"
 import { findHeader, mappableHeaders, resolveMapping, type SavedMapping } from "@/lib/sheets/plan"
 import { runSheetSync, type RunResult } from "@/lib/sheets/sync"
+import { parseForm, syncInput, tabInput } from "@/lib/sheets/sync-input"
 import { createClient } from "@/lib/supabase/server"
 
 // Settings > Integrations > Google Sheets. Admin only (RLS checks again on sheet_syncs).
@@ -47,8 +48,6 @@ export async function inspectSheet(input: { url: string }): Promise<Result<Sheet
 /** `names` says, per column, how many rows look like a person's name (for the name column check). */
 export type TabPreview = { headers: string[]; preview: string[][]; total: number; mapping: Mapping; names: NameStats[] }
 
-const tabInput = z.object({ spreadsheetId: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/), sheetId: z.number().int().min(0) })
-
 /** Headers (without the CRM's own columns), the first rows, a mapping to start from, and name stats over every row. */
 export async function previewTab(input: z.input<typeof tabInput> & { saved?: SavedMapping }): Promise<Result<TabPreview>> {
   return run(async () => {
@@ -69,24 +68,19 @@ export async function previewTab(input: z.input<typeof tabInput> & { saved?: Sav
   })
 }
 
-const fieldKeys = IMPORT_FIELDS.map((f) => f.key) as [string, ...string[]]
-const savedMapping = z
-  .record(z.enum(fieldKeys), z.string().trim().min(1).max(200))
-  .refine((m) => m.full_name || m.first_name || m.last_name, "Pick the name column.")
-  .refine((m) => m.phone || m.email, "Pick a phone or email column.")
-
-const syncInput = z.object({
-  mapping: savedMapping,
-  vendorId: z.string().uuid().nullable(),
-  listName: z.string().trim().min(1, "Give the list a name.").max(120),
-})
+/** Parses a connect or edit form, or throws a readable message naming the field to fix. */
+function form<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+  const res = parseForm(schema, input)
+  if (!res.ok) throw new ActionError(res.error, res.field)
+  return res.data
+}
 
 export async function connectSheet(
   input: z.input<typeof tabInput> & z.input<typeof syncInput>,
 ): Promise<Result<{ id: string; run: RunResult }>> {
   return run(async () => {
     const session = await admin()
-    const v = tabInput.merge(syncInput).parse(input)
+    const v = form(tabInput.extend(syncInput.shape), input)
     const meta = await google(() => getSpreadsheet(v.spreadsheetId))
     const tab = meta.tabs.find((t) => t.sheetId === v.sheetId)
     if (!tab) throw new ActionError("That tab isn't in the sheet any more.")
@@ -115,7 +109,7 @@ export async function connectSheet(
 export async function updateSheetSync(input: { id: string } & z.input<typeof syncInput>): Promise<Result<null>> {
   return run(async () => {
     await requireAction("integrations")
-    const v = syncInput.extend({ id: z.string().uuid() }).parse(input)
+    const v = form(syncInput.extend({ id: z.string().uuid() }), input)
     const supabase = await createClient()
     must(await supabase.from("sheet_syncs").update({ mapping: v.mapping, vendor_id: v.vendorId, list_name: v.listName }).eq("id", v.id).select("id").single())
     refresh()

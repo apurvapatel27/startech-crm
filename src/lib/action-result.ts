@@ -6,14 +6,14 @@ import { z } from "zod"
 import { ActionError } from "@/lib/session"
 
 /** What every Server Function returns, so the browser can show a toast instead of a crash. */
-export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string }
+export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string; field?: string }
 
 /** Runs a Server Function body and turns known failures into a readable message. */
 export async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await fn() }
   } catch (e) {
-    if (e instanceof ActionError) return { ok: false, error: e.message }
+    if (e instanceof ActionError) return e.field ? { ok: false, error: e.message, field: e.field } : { ok: false, error: e.message }
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Check the form and try again." }
     // Next uses thrown errors for redirect() and notFound(); let them through.
     if (e && typeof e === "object" && "digest" in e) throw e

@@ -98,11 +98,15 @@ const TRIGGER: Record<RunItem["trigger"], string> = { schedule: "Every 10 min", 
 const sheetUrl = (s: Pick<SyncItem, "spreadsheet_id" | "sheet_id">) => `https://docs.google.com/spreadsheets/d/${s.spreadsheet_id}/edit#gid=${s.sheet_id}`
 const when = (iso: string, now: Date) => `${formatDay(iso, now)}, ${formatClock(iso)} ET`
 
+/** Every field, with "" for those left as "Don't sync" (the server drops them). */
 function toSaved(headers: string[], mapping: Mapping) {
   const saved: Record<string, string> = {}
-  for (const [key, col] of Object.entries(mapping)) if (col !== null && headers[col] !== undefined) saved[key] = headers[col]
+  for (const [key, col] of Object.entries(mapping)) saved[key] = col !== null && headers[col] !== undefined ? headers[col] : ""
   return saved
 }
+
+/** A save that failed: the message, and the id of the control it's about when the server named one. */
+type Problem = { error: string; field?: string }
 
 function summary(r: { added: number; updated: number; matched: number; skipped: number; errors: number }) {
   const parts = [`${r.added} added`, `${r.updated} updated`]
@@ -502,7 +506,7 @@ function ConnectDialog({ email, vendors, onClose }: { email: string; vendors: Ve
             }}
             onSubmit={async ({ mapping, vendorId, listName }) => {
               const res = await connectSheet({ spreadsheetId: sheet.spreadsheetId, sheetId: sheetId!, mapping, vendorId, listName })
-              if (!res.ok) return res.error
+              if (!res.ok) return { error: res.error, field: res.field }
               const r = res.data.run
               if (r.status === "failed") toast.error("Connected, but the first sync failed", { description: r.error })
               else toast.success(`Connected ${listName}`, { description: summary(r) })
@@ -564,7 +568,7 @@ function EditDialog({ sync, vendors, onClose }: { sync: SyncItem; vendors: Vendo
             busyLabel="Saving…"
             onSubmit={async ({ mapping, vendorId, listName }) => {
               const res = await updateSheetSync({ id: sync.id, mapping, vendorId, listName })
-              if (!res.ok) return res.error
+              if (!res.ok) return { error: res.error, field: res.field }
               toast.success("Saved. The next sync uses the new columns.")
               onClose()
               return null
@@ -599,15 +603,29 @@ function MapForm({
   submitLabel: string
   busyLabel: string
   onBack?: () => void
-  onSubmit: (v: { mapping: Record<string, string>; vendorId: string | null; listName: string }) => Promise<string | null>
+  onSubmit: (v: { mapping: Record<string, string>; vendorId: string | null; listName: string }) => Promise<Problem | null>
 }) {
-  const [mapping, setMapping] = React.useState<Mapping>(table.mapping)
+  const [mapping, setMappingState] = React.useState<Mapping>(table.mapping)
   const [vendors, setVendors] = React.useState(initialVendors)
-  const [vendorId, setVendorId] = React.useState(initial.vendorId)
+  const [vendorId, setVendorIdState] = React.useState(initial.vendorId)
   const [newVendor, setNewVendor] = React.useState("")
-  const [listName, setListName] = React.useState(initial.listName)
+  const [listName, setListNameState] = React.useState(initial.listName)
   const [tried, setTried] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<Problem | null>(null)
+  // Changing the form clears the last save's problem.
+  const setMapping = (m: Mapping) => {
+    setMappingState(m)
+    setError(null)
+  }
+  const setVendorId = (v: string) => {
+    setVendorIdState(v)
+    setError(null)
+  }
+  const setListName = (v: string) => {
+    setListNameState(v)
+    setError(null)
+  }
+  const fieldError = (id: string) => (error?.field === id ? error.error : undefined)
   const [busy, start] = React.useTransition()
   const [savingVendor, startVendor] = React.useTransition()
   // A missing name or contact column, or a name column that isn't names, blocks saving (the fields show why).
@@ -637,7 +655,12 @@ function MapForm({
     setError(null)
     start(async () => {
       const problem = await onSubmit({ mapping: toSaved(table.headers, mapping), vendorId, listName: listName.trim() })
-      if (problem) setError(problem)
+      if (!problem) return
+      setError(problem)
+      // Bring the field to fix into view.
+      const el = problem.field ? document.getElementById(problem.field) : null
+      el?.scrollIntoView({ block: "center" })
+      el?.focus({ preventScroll: true })
     })
   }
 
@@ -646,9 +669,9 @@ function MapForm({
       <DialogBody className="flex flex-col gap-6">
         <div className="grid gap-4 sm:grid-cols-3">
           {tabs && sheetId !== undefined && onTab && (
-            <Field label="Tab" htmlFor="sheet-tab" hint={`In "${title}"`}>
+            <Field label="Tab" htmlFor="sheet-tab" hint={`In "${title}"`} error={fieldError("sheet-tab")}>
               <Select value={String(sheetId)} onValueChange={(v) => onTab(Number(v))} disabled={busy}>
-                <SelectTrigger id="sheet-tab" className="w-full">
+                <SelectTrigger id="sheet-tab" className="w-full" aria-invalid={fieldError("sheet-tab") ? true : undefined}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -662,9 +685,18 @@ function MapForm({
               </Select>
             </Field>
           )}
-          <Field label="Vendor" htmlFor="sync-vendor" error={tried && (!vendorId || vendorId === NEW_VENDOR) ? "Pick or add the vendor this sheet comes from." : undefined}>
+          <Field
+            label="Vendor"
+            htmlFor="sync-vendor"
+            error={tried && (!vendorId || vendorId === NEW_VENDOR) ? "Pick or add the vendor this sheet comes from." : fieldError("sync-vendor")}
+          >
             <Select value={vendorId} onValueChange={(v) => v && setVendorId(v)} disabled={busy}>
-              <SelectTrigger id="sync-vendor" className="w-full" aria-describedby="sync-vendor-message">
+              <SelectTrigger
+                id="sync-vendor"
+                className="w-full"
+                aria-describedby="sync-vendor-message"
+                aria-invalid={(tried && (!vendorId || vendorId === NEW_VENDOR)) || fieldError("sync-vendor") ? true : undefined}
+              >
                 <SelectValue placeholder="Pick a vendor" />
               </SelectTrigger>
               <SelectContent>
@@ -679,8 +711,21 @@ function MapForm({
               </SelectContent>
             </Select>
           </Field>
-          <Field label="List name" htmlFor="sync-list" error={tried && !listName.trim() ? "Give the list a name." : undefined} hint="Shows in Import history and filters.">
-            <Input id="sync-list" value={listName} maxLength={120} onChange={(e) => setListName(e.target.value)} disabled={busy} aria-describedby="sync-list-message" />
+          <Field
+            label="List name"
+            htmlFor="sync-list"
+            error={tried && !listName.trim() ? "Give the list a name." : fieldError("sync-list")}
+            hint="Shows in Import history and filters."
+          >
+            <Input
+              id="sync-list"
+              value={listName}
+              maxLength={120}
+              onChange={(e) => setListName(e.target.value)}
+              disabled={busy}
+              aria-describedby="sync-list-message"
+              aria-invalid={(tried && !listName.trim()) || fieldError("sync-list") ? true : undefined}
+            />
           </Field>
           {vendorId === NEW_VENDOR && (
             <Field label="New vendor name" htmlFor="sync-new-vendor" className="sm:col-span-3">
@@ -723,6 +768,7 @@ function MapForm({
             skipLabel="Don't sync"
             names={table.names}
             rows={table.total}
+            errors={error?.field?.startsWith("map-") ? { [error.field.slice(4)]: error.error } : undefined}
           />
         </section>
 
@@ -734,8 +780,8 @@ function MapForm({
         </section>
 
         {error && (
-          <Alert tone="destructive">
-            <AlertDescription>{error}</AlertDescription>
+          <Alert tone="destructive" data-testid="sync-form-error">
+            <AlertDescription>{error.error}</AlertDescription>
           </Alert>
         )}
       </DialogBody>
