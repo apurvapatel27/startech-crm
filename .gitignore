@@ -40,9 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local screenshots
+# local screenshots and design reference captures
 /.shots
-/reference/**/.probe*.json
+/reference/
 
 # Deploy credentials (never commit)
 .env.deploy
@@ -54,10 +54,15 @@ tests/e2e/.state.json
 tests/e2e/.auth/
 tests/e2e/.report/
 tests/e2e/.results/
+/test-results/
+/playwright-report/
+/blob-report/
 
 # Provisioning logs
 .provision-*.log
 
 # Credentials and lead data that must never be committed
-/google-key.json
-/startech-leads-migration.csv
+google-key*.json
+*.csv
+*.xlsx
+*.xls
