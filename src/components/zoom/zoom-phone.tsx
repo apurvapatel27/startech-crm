@@ -17,9 +17,13 @@ import { announceCallsChanged, ZoomPhoneContext, type PhoneStatus, type ZoomPhon
 // remote control for it. The CRM asks the server before each dial (DNC and the lead's 8 am to
 // 9 pm), sends zp-make-call with the E.164 number, saves the call when Zoom says it ended and
 // opens the outcome picker. Recording links are saved when Zoom sends them.
+// Zoom sends no event for signing in or out, and a signed-out embed drops zp-make-call without
+// a word. So the first call event Zoom sends marks this browser as signed in; until then, a call
+// Zoom never answers means "sign in to Zoom" rather than "Zoom isn't running".
 
 const STARTED_KEY = "crm.zoomPhone.started"
 const BANNER_KEY = "crm.zoomPhone.bannerDismissed"
+const SIGNED_IN_KEY = "crm.zoomPhone.signedIn"
 /** How long to wait for Zoom to report the call before saying it didn't respond. */
 const NO_RESPONSE_MS = 20_000
 const CALLER_ID = process.env.NEXT_PUBLIC_ZOOM_CALLER_ID || undefined
@@ -31,6 +35,7 @@ const STATUS: Record<PhoneStatus, { label: string; dot: string }> = {
   connected: { label: "Zoom connected", dot: "bg-success" },
   in_call: { label: "On a call", dot: "bg-success animate-pulse" },
   no_response: { label: "Zoom isn't responding", dot: "bg-destructive" },
+  signed_out: { label: "Not signed in to Zoom", dot: "bg-warning" },
 }
 
 type Active = {
@@ -79,6 +84,8 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     () => false,
   )
   const [startedNow, setStartedNow] = React.useState(false)
+  /** Bumped to reload the embed, e.g. after signing in to Zoom in another tab. */
+  const [frameKey, setFrameKey] = React.useState(0)
   const mounted = !touch && (usedBefore || startedNow)
   const [open, setOpen] = React.useState(false)
   const [phase, setStatus] = React.useState<PhoneStatus>("off")
@@ -100,6 +107,16 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     setFlag(STARTED_KEY)
     if (!readFlag(BANNER_KEY)) setBanner(true)
     setStartedNow(true)
+  }
+
+  const signIn = () => {
+    start()
+    setOpen(true)
+    if (!mounted) return
+    ready.current = false
+    armed.current = false
+    setStatus("signed_out")
+    setFrameKey((k) => k + 1)
   }
 
   const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, ZOOM_ORIGIN)
@@ -178,10 +195,16 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
       const sameCall =
         !!call && ((callId && call.callId === callId) || digits(callee.phoneNumber ?? callee.number) === digits(call.target.number))
 
+      const signedIn = () => {
+        verified.current = true
+        setFlag(SIGNED_IN_KEY)
+        setStatus((s) => (s === "signed_out" || s === "no_response" ? "connected" : s))
+      }
+
       switch (msg.type) {
         case "zp-call-ringing-event":
         case "zp-call-connected-event":
-          verified.current = true
+          signedIn()
           if (call && sameCall && data.direction !== "inbound") {
             window.clearTimeout(noResponse.current)
             call.callId ??= callId
@@ -195,7 +218,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
           break
         case "zp-call-log-completed-event":
           // With Zoom's auto dialer this can be the only event for a call.
-          verified.current = true
+          signedIn()
           if (call && sameCall) void finish(call, callId ?? call.callId, parseZoomDuration(data.duration))
           break
         case "zp-call-recording-completed-event": {
@@ -262,6 +285,15 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
       if (active.current?.target !== target || active.current.callId) return
       active.current = null
       setBusy(false)
+      if (!readFlag(SIGNED_IN_KEY)) {
+        // Never signed in on this browser: Zoom's sign-in is most likely what's showing.
+        setStatus("signed_out")
+        setOpen(true)
+        return void toast.error("Sign in to Zoom to call", {
+          description: "Sign in with your Zoom Phone account in the phone panel, then press Call again.",
+          duration: 10_000,
+        })
+      }
       setStatus("no_response")
       toast.error("Zoom didn't start the call", {
         description: "Make sure the Zoom app is open and signed in, then try again.",
@@ -320,8 +352,20 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
               <ChevronDownIcon />
             </Button>
           </header>
+          {status === "signed_out" && (
+            <div role="alert" className="flex items-start gap-3 border-b bg-warning-soft px-3 py-2.5 text-sm" data-testid="zoom-sign-in">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-foreground">Sign in to Zoom to call</p>
+                <p className="text-xs text-muted-foreground">Sign in with your Zoom Phone account below, then press Call again.</p>
+              </div>
+              <Button size="sm" onClick={signIn}>
+                Sign in to Zoom
+              </Button>
+            </div>
+          )}
           {mounted ? (
             <iframe
+              key={frameKey}
               ref={frame}
               src={ZOOM_EMBED_URL}
               id="zoom-embeddable-phone-iframe"
@@ -349,7 +393,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
             data-testid="zoom-phone-toggle"
           >
             {busy ? <Loader2Icon className="animate-spin" /> : <StatusDot status={status} />}
-            <span>Phone</span>
+            <span>{status === "signed_out" ? "Sign in to Zoom" : "Phone"}</span>
             <span className="sr-only">: {STATUS[status].label}</span>
           </Button>
         )}

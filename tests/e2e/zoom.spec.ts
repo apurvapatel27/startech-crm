@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { dialCheck } from "../../src/lib/dialing"
 import { parseZoomDuration, ZOOM_EMBED_URL } from "../../src/lib/zoom/embed"
 import { parseZoomCallEvent, signZoomRequest, urlValidation, verifyZoomSignature } from "../../src/lib/zoom/webhook"
-import { adminClient, authFile, state, USERS } from "./helpers"
+import { adminClient, authFile, signIn, state, USERS } from "./helpers"
 
 // Zoom Phone. The dialing rules and Zoom's payloads are tested directly; the docked phone with a
 // stand-in for the Smart Embed (Zoom's real one needs a signed-in Zoom Phone user and the desktop
@@ -122,6 +122,16 @@ function zones(now = new Date()) {
   return { day, night }
 }
 
+/** Exactly one zp-make-call, with the lead's E.164 number (and a valid caller ID if the build sets one). */
+async function expectOneCall(zoom: { made: () => Promise<unknown[]> }, number: string) {
+  await expect.poll(zoom.made).toEqual([{ type: "zp-make-call", data: expect.objectContaining({ number, autoDial: true }) }])
+  const [sent] = (await zoom.made()) as { data: { callerId?: unknown } }[]
+  if (sent.data.callerId !== undefined) expect(sent.data.callerId).toMatch(/^\+[1-9]\d{6,14}$/)
+}
+
+/** A browser where Zoom has answered a call before (so the CRM knows it's signed in). */
+const zoomSignedInBefore = (page: Page) => page.addInitScript(() => window.localStorage.setItem("crm.zoomPhone.signedIn", "1"))
+
 /**
  * Stands in for Zoom's Smart Embed: says it's ready, then answers zp-make-call with ringing,
  * connected and ended events (and a recording) like Zoom does. "silent" ignores the call.
@@ -157,7 +167,7 @@ async function fakeZoom(page: Page, mode: "answer" | "silent" = "answer") {
 test.describe("Zoom Phone in the CRM", () => {
   test.use({ storageState: authFile("career_advisor") })
   const PHONES = { day: "+16175550177", night: "+16175550178", dnc: "+16175550179", queue: "+16175550181" }
-  const ids = {} as Record<keyof typeof PHONES, string>
+  const ids = {} as Record<keyof typeof PHONES | "nophone", string>
 
   test.beforeAll(async () => {
     const db = adminClient()
@@ -169,9 +179,10 @@ test.describe("Zoom Phone in the CRM", () => {
       { key: "dnc", full_name: "E2E Lead Zoom DNC", phone_e164: PHONES.dnc, timezone: day, dnc: true },
       // Stays in today's queue (the drawer test logs a call on "day").
       { key: "queue", full_name: "E2E Lead Zoom Queue", phone_e164: PHONES.queue, timezone: day, dnc: false },
+      { key: "nophone", full_name: "E2E Lead Zoom No Phone", phone_e164: null, email: "zoom-nophone@e2e.example.com", timezone: day, dnc: false },
     ] as const
     for (const { key, ...lead } of rows) {
-      await db.from("leads").delete().eq("phone_e164", lead.phone_e164)
+      await db.from("leads").delete().eq("full_name", lead.full_name)
       const { data, error } = await db.from("leads").insert({ ...lead, owner_id: owner, market: "USA" }).select("id").single()
       if (error) throw error
       ids[key] = data.id
@@ -197,7 +208,7 @@ test.describe("Zoom Phone in the CRM", () => {
     await drawer.getByTestId("call-button").click()
     // One-time reminder that Zoom has to keep running.
     await expect(page.getByTestId("zoom-banner")).toHaveText(/Keep Zoom running in the background to make calls/)
-    await expect.poll(zoom.made).toEqual([{ type: "zp-make-call", data: { number: PHONES.day, autoDial: true } }])
+    await expectOneCall(zoom, PHONES.day)
 
     // Zoom says the call ended: the call is saved and the outcome picker opens.
     const dialog = page.getByTestId("log-call-dialog")
@@ -251,6 +262,7 @@ test.describe("Zoom Phone in the CRM", () => {
     await expect(button("day")).not.toHaveAttribute("data-blocked")
     await expect(button("night")).toHaveAttribute("data-blocked", "hours")
     await expect(button("dnc")).toHaveAttribute("data-blocked", "dnc")
+    await expect(button("nophone")).toHaveAttribute("data-blocked", "no_phone")
 
     await button("night").hover()
     await expect(page.getByRole("tooltip")).toContainText("Calls are allowed 8 am to 9 pm their time.")
@@ -261,23 +273,90 @@ test.describe("Zoom Phone in the CRM", () => {
     await page.keyboard.press("Escape")
     await expect(page.getByRole("tooltip")).toHaveCount(0)
 
-    // Blocked buttons (aria-disabled, so the reason stays readable) don't dial or open the lead.
-    await button("dnc").click({ force: true })
-    await button("night").click({ force: true })
+    // Blocked buttons (aria-disabled, so the reason stays readable) say why when clicked (touch
+    // screens can't hover), and don't dial or open the lead.
+    for (const [key, why] of [
+      ["dnc", "This lead is on the Do Not Call list."],
+      ["night", "Calls are allowed 8 am to 9 pm their time."],
+      ["nophone", "This lead has no phone number."],
+    ] as const) {
+      await button(key).click({ force: true })
+      await expect(page.getByRole("tooltip")).toContainText(why)
+      await page.keyboard.press("Escape")
+      await expect(page.getByRole("tooltip")).toHaveCount(0)
+    }
     await expect(page).not.toHaveURL(/lead=/)
     expect(await zoom.made()).toEqual([])
-    const { count } = await adminClient().from("calls").select("id", { count: "exact", head: true }).in("lead_id", [ids.night, ids.dnc])
+    const { count } = await adminClient().from("calls").select("id", { count: "exact", head: true }).in("lead_id", [ids.night, ids.dnc, ids.nophone])
     expect(count).toBe(0)
+  })
+
+  test("asks to sign in to Zoom when Zoom never answers on a browser that hasn't signed in", async ({ page }) => {
+    test.setTimeout(60_000)
+    const zoom = await fakeZoom(page, "silent")
+    await page.goto(`/leads?lead=${ids.day}`)
+    await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
+    await expect.poll(zoom.made).toHaveLength(1)
+    const phone = page.getByTestId("zoom-phone")
+    await expect(phone).toHaveAttribute("data-status", "signed_out", { timeout: 30_000 })
+    const prompt = page.getByTestId("zoom-sign-in")
+    await expect(prompt).toContainText("Sign in to Zoom to call")
+    await expect(page.getByTestId("zoom-phone-toggle")).toHaveCount(0) // the panel is open
+
+    // The button reloads Zoom's sign-in in the panel; the prompt stays until Zoom answers a call.
+    const reloaded = page.waitForRequest((r) => r.url().startsWith(ZOOM_EMBED_URL))
+    // (By text: the open lead drawer is modal, so the docked phone is outside its accessibility tree.)
+    await prompt.locator("button", { hasText: "Sign in to Zoom" }).click()
+    await reloaded
+    await expect(prompt).toBeVisible()
+    await expect(phone).toHaveAttribute("data-status", "signed_out")
   })
 
   test("says so when Zoom doesn't start the call", async ({ page }) => {
     test.setTimeout(60_000)
+    await zoomSignedInBefore(page)
     const zoom = await fakeZoom(page, "silent")
     await page.goto(`/leads?lead=${ids.day}`)
     await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
     await expect.poll(zoom.made).toHaveLength(1)
     await expect(page.getByText("Zoom didn't start the call")).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId("zoom-phone")).toHaveAttribute("data-status", "no_response")
+    await expect(page.getByTestId("zoom-sign-in")).toHaveCount(0)
+  })
+})
+
+test.describe("A career advisor calling from All leads", () => {
+  // Signs in through the login page like a new advisor would; no saved session.
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test("signs in, opens an assigned lead, clicks Call and the CRM posts zp-make-call", async ({ page }) => {
+    const db = adminClient()
+    const phone = "+16175550183"
+    await db.from("leads").delete().eq("phone_e164", phone)
+    const { data: lead, error } = await db
+      .from("leads")
+      .insert({ full_name: "E2E Lead Zoom Advisor", phone_e164: phone, owner_id: state().users.career_advisor, timezone: zones().day, market: "USA" })
+      .select("id")
+      .single()
+    if (error) throw error
+    try {
+      const zoom = await fakeZoom(page, "silent")
+      await signIn(page, USERS.career_advisor.email, state().password)
+      await page.waitForURL(/\/calls/)
+
+      await page.goto("/leads?q=E2E%20Lead%20Zoom%20Advisor")
+      const row = page.getByTestId("leads-table").locator(`tr[data-lead-id="${lead.id}"]`)
+      await row.getByRole("button", { name: "E2E Lead Zoom Advisor", exact: true }).click()
+      const drawer = page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") })
+      await expect(drawer.getByTestId("lead-name")).toHaveText("E2E Lead Zoom Advisor")
+
+      const call = drawer.getByTestId("call-button")
+      await expect(call).not.toHaveAttribute("aria-disabled")
+      await call.click()
+      await expectOneCall(zoom, phone)
+    } finally {
+      await db.from("leads").delete().eq("id", lead.id)
+    }
   })
 })
 
