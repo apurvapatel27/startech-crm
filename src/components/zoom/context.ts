@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-export type PhoneStatus = "off" | "loading" | "ready" | "connected" | "in_call" | "no_response" | "signed_out"
+export type PhoneStatus = "off" | "loading" | "ready" | "connected" | "in_call" | "no_response" | "failed" | "signed_out"
 
 export type ZoomPhone = {
   call: (leadId: string) => Promise<void>

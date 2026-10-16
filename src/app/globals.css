@@ -586,3 +586,19 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Toasts sit bottom-right, where the docked Zoom phone opens. While the phone panel is open
+   (zoom-phone.tsx sets the attribute), they move to its left on wider screens, and they always
+   stack above it, so a message about a call is never hidden behind the phone. */
+[data-sonner-toaster] {
+  z-index: 70 !important;
+}
+/* A modal dialog turns pointer events off outside it; toasts stay clickable, like the phone. */
+[data-sonner-toast] {
+  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  html[data-zoom-panel-open] [data-sonner-toaster][data-x-position="right"] {
+    --offset-right: calc(360px + 2rem) !important;
+  }
+}

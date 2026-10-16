@@ -54,6 +54,8 @@ export type ProfileRow = {
   zoom_user_id: string | null
   /** E.164, set by the user on My profile. */
   phone: string | null
+  /** E.164 caller ID for Zoom calls from the CRM, set on My profile. Null: Zoom's default for the user. */
+  zoom_caller_id: string | null
   /** Storage paths in the profile-images bucket ("<id>/avatar-….webp"). */
   avatar_path: string | null
   cover_path: string | null

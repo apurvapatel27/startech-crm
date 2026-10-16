@@ -11,19 +11,32 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { formatPhone } from "@/lib/phone"
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, PROFILE_BUCKET, type PictureKind } from "@/lib/profile-images"
 import { ROLE_LABEL, type Role } from "@/lib/roles"
 import { createClient } from "@/lib/supabase/client"
 import { removePicture, savePicture, updateMyProfile } from "./actions"
 import { PictureCropper } from "./picture-cropper"
 
-type Profile = { id: string; name: string; phone: string; email: string; role: Role; avatarUrl: string | null; coverUrl: string | null }
+type Profile = {
+  id: string
+  name: string
+  phone: string
+  /** null for people who don't make calls. */
+  zoomCallerId: string | null
+  email: string
+  role: Role
+  avatarUrl: string | null
+  coverUrl: string | null
+}
 
 const LABEL: Record<PictureKind, string> = { avatar: "photo", cover: "cover image" }
 
-export function ProfileEditor({ profile }: { profile: Profile }) {
+/** companyCallerId: the shared Zoom number from the build, offered but never used unless chosen. */
+export function ProfileEditor({ profile, companyCallerId }: { profile: Profile; companyCallerId: string | null }) {
   const [name, setName] = React.useState(profile.name)
   const [phone, setPhone] = React.useState(profile.phone)
+  const [callerId, setCallerId] = React.useState(profile.zoomCallerId ?? "")
   const [error, setError] = React.useState<string | null>(null)
   const [saving, startSave] = React.useTransition()
   const [cropping, setCropping] = React.useState<{ kind: PictureKind; src: string } | null>(null)
@@ -31,13 +44,13 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
   const avatarInput = React.useRef<HTMLInputElement>(null)
   const coverInput = React.useRef<HTMLInputElement>(null)
   const inputs = { avatar: avatarInput, cover: coverInput }
-  const dirty = name.trim() !== profile.name || phone.trim() !== profile.phone
+  const dirty = name.trim() !== profile.name || phone.trim() !== profile.phone || (profile.zoomCallerId !== null && callerId.trim() !== profile.zoomCallerId)
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     startSave(async () => {
-      const res = await updateMyProfile({ full_name: name, phone })
+      const res = await updateMyProfile({ full_name: name, phone, ...(profile.zoomCallerId !== null ? { zoom_caller_id: callerId } : {}) })
       if (!res.ok) return setError(res.error)
       toast.success("Profile saved")
     })
@@ -149,6 +162,40 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
           <Field label="Phone" htmlFor="profile-phone" optional>
             <Input id="profile-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+1 617 555 0101" autoComplete="tel" />
           </Field>
+          {profile.zoomCallerId !== null && (
+            <Field
+              label="Zoom caller ID"
+              htmlFor="profile-zoom-caller-id"
+              optional
+              hint={
+                <>
+                  The number leads see when you call from the CRM. It has to be one of your Zoom Phone numbers. Leave it empty to use your
+                  Zoom default.
+                  {companyCallerId && callerId.trim() !== formatPhone(companyCallerId) && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className="font-medium text-primary-fg underline-offset-2 hover:underline"
+                        onClick={() => setCallerId(formatPhone(companyCallerId))}
+                      >
+                        Use the company number {formatPhone(companyCallerId)}
+                      </button>
+                    </>
+                  )}
+                </>
+              }
+            >
+              <Input
+                id="profile-zoom-caller-id"
+                type="tel"
+                value={callerId}
+                onChange={(e) => setCallerId(e.target.value)}
+                placeholder="+1 617 555 0101"
+                autoComplete="off"
+              />
+            </Field>
+          )}
           <Field label="Role" htmlFor="profile-role" hint="Set by an Admin.">
             <Input id="profile-role" value={ROLE_LABEL[profile.role]} readOnly disabled />
           </Field>

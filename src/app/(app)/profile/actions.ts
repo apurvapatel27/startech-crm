@@ -10,7 +10,7 @@ import { ActionError, getSession } from "@/lib/session"
 import { createClient } from "@/lib/supabase/server"
 
 // My profile. Everything runs as the signed-in user: RLS lets people update only their own
-// row (and a trigger only their name, phone and pictures), and Storage policies limit
+// row (and a trigger only their name, phones and pictures), and Storage policies limit
 // uploads to their own folder.
 
 async function me() {
@@ -22,6 +22,8 @@ async function me() {
 const detailsInput = z.object({
   full_name: z.string().trim().min(1, "Enter your name.").max(120, "Use at most 120 characters."),
   phone: z.string().trim().max(40).optional(),
+  /** Left out by people who don't make calls (the field isn't shown); empty clears it. */
+  zoom_caller_id: z.string().trim().max(40).optional(),
 })
 
 export async function updateMyProfile(input: z.input<typeof detailsInput>): Promise<Result<null>> {
@@ -30,8 +32,12 @@ export async function updateMyProfile(input: z.input<typeof detailsInput>): Prom
     const session = await me()
     const phone = v.phone ? normalizePhone(v.phone) : null
     if (v.phone && !phone) throw new z.ZodError([{ code: "custom", path: ["phone"], message: "Enter a valid phone number, like +1 617 555 0101." }])
+    const callerId = v.zoom_caller_id ? normalizePhone(v.zoom_caller_id) : null
+    if (v.zoom_caller_id && !callerId)
+      throw new z.ZodError([{ code: "custom", path: ["zoom_caller_id"], message: "Enter your Zoom number with its country code, like +1 617 555 0101." }])
     const supabase = await createClient()
-    must(await supabase.from("profiles").update({ full_name: v.full_name, phone }).eq("id", session.userId).select("id").single())
+    const update = { full_name: v.full_name, phone, ...(v.zoom_caller_id !== undefined ? { zoom_caller_id: callerId } : {}) }
+    must(await supabase.from("profiles").update(update).eq("id", session.userId).select("id").single())
     refresh()
     return null
   })

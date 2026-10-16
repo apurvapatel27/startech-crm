@@ -1,15 +1,26 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDownIcon, InfoIcon, Loader2Icon, PhoneIcon, XIcon } from "lucide-react"
+import { ChevronDownIcon, CopyIcon, InfoIcon, Loader2Icon, PhoneIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogCallDialog } from "@/components/leads/log-call-dialog"
+import { useUser } from "@/components/shell/user-context"
 import { Button } from "@/components/ui/button"
 import { prepareZoomCall, recordZoomCall, saveZoomRecording, type DialTarget } from "@/app/(app)/leads/zoom-actions"
 import { formatDuration } from "@/lib/format"
+import { formatPhone } from "@/lib/phone"
 import { cn } from "@/lib/utils"
-import { lastDigits as digits, parseZoomDuration, ZOOM_EMBED_URL, ZOOM_ORIGIN } from "@/lib/zoom/embed"
+import {
+  DEVICE_OR_CALLER_ID,
+  isZoomReady,
+  lastDigits as digits,
+  parseZoomDuration,
+  redactZoomEvent,
+  zoomErrorReason,
+  ZOOM_EMBED_URL,
+  ZOOM_ORIGIN,
+} from "@/lib/zoom/embed"
 import { announceCallsChanged, ZoomPhoneContext, type PhoneStatus, type ZoomPhone } from "./context"
 
 // Zoom Phone Smart Embed, docked bottom-right on every page for people who make calls.
@@ -17,6 +28,10 @@ import { announceCallsChanged, ZoomPhoneContext, type PhoneStatus, type ZoomPhon
 // remote control for it. The CRM asks the server before each dial (DNC and the lead's 8 am to
 // 9 pm), sends zp-make-call with the E.164 number, saves the call when Zoom says it ended and
 // opens the outcome picker. Recording links are saved when Zoom sends them.
+// Start-up: wait for Zoom's zp-ready, send zp-init-config, then wait 1.5 s before the first
+// zp-make-call; a Call click before that waits its turn. The caller ID is the user's own (set on
+// My profile); without one, Zoom uses the user's default number. A shared company caller ID made
+// Zoom refuse calls ("No available device") from users who can't use that number.
 // Zoom sends no event for signing in or out, and a signed-out embed drops zp-make-call without
 // a word. So the first call event Zoom sends marks this browser as signed in; until then, a call
 // Zoom never answers means "sign in to Zoom" rather than "Zoom isn't running".
@@ -26,7 +41,16 @@ const BANNER_KEY = "crm.zoomPhone.bannerDismissed"
 const SIGNED_IN_KEY = "crm.zoomPhone.signedIn"
 /** How long to wait for Zoom to report the call before saying it didn't respond. */
 const NO_RESPONSE_MS = 20_000
-const CALLER_ID = process.env.NEXT_PUBLIC_ZOOM_CALLER_ID || undefined
+/** How long to wait for Zoom's zp-ready. */
+const READY_TIMEOUT_MS = 20_000
+/** Zoom's advice: give the embed a moment after zp-init-config before dialing. */
+const ARM_DELAY_MS = 1500
+
+/** What the CRM says when Zoom refuses a call or never starts it. */
+const COULDNT_PLACE = {
+  title: "Zoom couldn't place this call.",
+  detail: "Open the Zoom desktop app signed in as you, and check your caller ID in the phone panel.",
+}
 
 const STATUS: Record<PhoneStatus, { label: string; dot: string }> = {
   off: { label: "Phone off", dot: "bg-stone-line" },
@@ -35,6 +59,7 @@ const STATUS: Record<PhoneStatus, { label: string; dot: string }> = {
   connected: { label: "Zoom connected", dot: "bg-success" },
   in_call: { label: "On a call", dot: "bg-success animate-pulse" },
   no_response: { label: "Zoom isn't responding", dot: "bg-destructive" },
+  failed: { label: "Zoom couldn't place the call", dot: "bg-destructive" },
   signed_out: { label: "Not signed in to Zoom", dot: "bg-warning" },
 }
 
@@ -52,6 +77,22 @@ type Pending = {
   durationSec: number | null
 }
 type ZoomEvent = { id?: string; type?: string; data?: Record<string, unknown> }
+/** The last call Zoom didn't place, for the panel's message and Copy number. */
+type Failed = { number: string; reason: string | null }
+
+const KNOWN_EVENTS = new Set([
+  "zp-call-ringing-event",
+  "zp-call-connected-event",
+  "zp-call-ended-event",
+  "zp-call-log-completed-event",
+  "zp-call-recording-completed-event",
+])
+
+const copyNumber = (number: string) =>
+  navigator.clipboard.writeText(number).then(
+    () => void toast.success("Number copied", { description: `${formatPhone(number)}. Paste it into Zoom's keypad to call.` }),
+    () => void toast.error(`Couldn't copy. The number is ${formatPhone(number)}.`),
+  )
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined)
 
@@ -70,6 +111,7 @@ const setFlag = (key: string) => {
 const noSubscribe = () => () => {}
 
 export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
+  const { zoomCallerId } = useUser()
   const frame = React.useRef<HTMLIFrameElement>(null)
   // Smart Embed doesn't run in mobile browsers, so phones and tablets dial with the device.
   const touch = React.useSyncExternalStore(
@@ -93,6 +135,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
   const [banner, setBanner] = React.useState(false)
   const [pending, setPending] = React.useState<Pending | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const [failed, setFailed] = React.useState<Failed | null>(null)
   const active = React.useRef<Active | null>(null)
   const ready = React.useRef(false)
   const armed = React.useRef(false)
@@ -119,6 +162,13 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     setFrameKey((k) => k + 1)
   }
 
+  // Toasts move clear of the open panel (globals.css).
+  React.useEffect(() => {
+    const root = document.documentElement
+    root.toggleAttribute("data-zoom-panel-open", open && !touch)
+    return () => root.removeAttribute("data-zoom-panel-open")
+  }, [open, touch])
+
   const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, ZOOM_ORIGIN)
 
   const markReady = React.useCallback(() => {
@@ -132,18 +182,17 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
         disableInactiveTabCallEvent: true,
       },
     })
-    // Zoom's advice: give the embed a moment after zp-init-config before dialing.
     window.setTimeout(() => {
       armed.current = true
       setStatus((s) => (s === "off" ? (verified.current ? "connected" : "ready") : s))
       waiters.current.splice(0).forEach((resolve) => resolve())
-    }, 1000)
+    }, ARM_DELAY_MS)
   }, [])
 
   const whenReady = () =>
     new Promise<boolean>((resolve) => {
       if (armed.current) return resolve(true)
-      const timer = window.setTimeout(() => resolve(false), 20_000)
+      const timer = window.setTimeout(() => resolve(false), READY_TIMEOUT_MS)
       waiters.current.push(() => {
         window.clearTimeout(timer)
         resolve(true)
@@ -177,20 +226,46 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  /** Zoom refused the call, or never started it on a browser where it worked before. */
+  const notPlaced = React.useCallback((number: string, reason: string | null) => {
+    window.clearTimeout(noResponse.current)
+    active.current = null
+    setBusy(false)
+    setStatus(reason ? "failed" : "no_response")
+    setFailed({ number, reason })
+    setOpen(true)
+    const known = !reason || DEVICE_OR_CALLER_ID.test(reason)
+    toast.error(COULDNT_PLACE.title, {
+      description: known ? COULDNT_PLACE.detail : `Zoom says: ${reason}. ${COULDNT_PLACE.detail}`,
+      duration: 15_000,
+      action: { label: "Copy number", onClick: () => void copyNumber(number) },
+    })
+  }, [])
+
   React.useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== ZOOM_ORIGIN || (frame.current && e.source !== frame.current.contentWindow)) return
       const msg = (e.data ?? {}) as ZoomEvent
-      if (msg.type === "onZoomPhoneIframeApiReady") return markReady()
+      if (isZoomReady(msg.type)) return markReady()
       if (typeof msg.type !== "string" || !msg.type.startsWith("zp-")) return
       if (msg.id) {
         if (seen.current.has(msg.id)) return
         seen.current.add(msg.id)
       }
-      markReady()
       const data = msg.data ?? {}
       const callId = str(data.callId)
       const call = active.current
+
+      // Zoom doesn't document its error events, so log them whole (without personal data), and
+      // any event the CRM doesn't know, to see Zoom's exact reason next time.
+      const reason = zoomErrorReason(msg)
+      if (reason) {
+        console.warn("[Zoom Phone] error event", redactZoomEvent(msg))
+        // An error before Zoom names the call is about the one just requested.
+        if (call && !call.callId && !call.done) return notPlaced(call.target.number, reason)
+        return
+      }
+      if (!KNOWN_EVENTS.has(msg.type)) console.info("[Zoom Phone] event", redactZoomEvent(msg))
       const callee = (data.callee ?? {}) as Record<string, unknown>
       const sameCall =
         !!call && ((callId && call.callId === callId) || digits(callee.phoneNumber ?? callee.number) === digits(call.target.number))
@@ -198,7 +273,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
       const signedIn = () => {
         verified.current = true
         setFlag(SIGNED_IN_KEY)
-        setStatus((s) => (s === "signed_out" || s === "no_response" ? "connected" : s))
+        setStatus((s) => (s === "signed_out" || s === "no_response" || s === "failed" ? "connected" : s))
       }
 
       switch (msg.type) {
@@ -239,7 +314,7 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     }
     window.addEventListener("message", onMessage)
     return () => window.removeEventListener("message", onMessage)
-  }, [finish, markReady])
+  }, [finish, markReady, notPlaced])
 
   const call = async (leadId: string) => {
     if (active.current) return void toast.info("Finish the current call first.")
@@ -258,8 +333,17 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
     }
     start()
     setOpen(true)
+    setFailed(null)
+    // Clicked before Zoom is ready: this call waits until then (the button shows it's starting).
     if (!(await whenReady())) {
       setBusy(false)
+      if (!readFlag(SIGNED_IN_KEY)) {
+        setStatus("signed_out")
+        return void toast.error("Sign in to Zoom to call", {
+          description: "Sign in with your Zoom Phone account in the phone panel, then press Call again.",
+          duration: 10_000,
+        })
+      }
       setStatus("no_response")
       return void toast.error("Zoom Phone didn't load", {
         description: "Check your connection, then open the phone and sign in to Zoom.",
@@ -277,15 +361,15 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
       data: {
         number: target.number,
         autoDial: true,
-        ...(CALLER_ID ? { callerId: CALLER_ID } : {}),
+        ...(zoomCallerId ? { callerId: zoomCallerId } : {}),
       },
     })
     window.clearTimeout(noResponse.current)
     noResponse.current = window.setTimeout(() => {
       if (active.current?.target !== target || active.current.callId) return
-      active.current = null
-      setBusy(false)
       if (!readFlag(SIGNED_IN_KEY)) {
+        active.current = null
+        setBusy(false)
         // Never signed in on this browser: Zoom's sign-in is most likely what's showing.
         setStatus("signed_out")
         setOpen(true)
@@ -294,11 +378,8 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
           duration: 10_000,
         })
       }
-      setStatus("no_response")
-      toast.error("Zoom didn't start the call", {
-        description: "Make sure the Zoom app is open and signed in, then try again.",
-        duration: 10_000,
-      })
+      // Zoom may only show its reason inside the panel, so say what usually fixes it.
+      notPlaced(target.number, null)
     }, NO_RESPONSE_MS)
   }
 
@@ -363,6 +444,20 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
               </Button>
             </div>
           )}
+          {failed && (status === "failed" || status === "no_response") && (
+            <div role="alert" className="flex items-start gap-3 border-b bg-destructive-soft px-3 py-2.5 text-sm" data-testid="zoom-call-failed">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-foreground">{COULDNT_PLACE.title}</p>
+                <p className="text-xs text-muted-foreground">{COULDNT_PLACE.detail}</p>
+                {failed.reason && !DEVICE_OR_CALLER_ID.test(failed.reason) && (
+                  <p className="mt-1 text-xs text-muted-foreground">Zoom says: {failed.reason}</p>
+                )}
+              </div>
+              <Button size="sm" variant="soft" tone="neutral" onClick={() => void copyNumber(failed.number)}>
+                <CopyIcon /> Copy number
+              </Button>
+            </div>
+          )}
           {mounted ? (
             <iframe
               key={frameKey}
@@ -372,7 +467,6 @@ export function ZoomPhoneProvider({ children }: { children: React.ReactNode }) {
               title="Zoom Phone"
               allow={`clipboard-read; clipboard-write ${ZOOM_ORIGIN}`}
               className="h-[min(580px,calc(100dvh-8rem))] w-full bg-card"
-              onLoad={() => window.setTimeout(markReady, 1500)}
             />
           ) : (
             <div className="flex flex-col items-start gap-3 p-4 text-sm">

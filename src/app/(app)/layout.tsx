@@ -33,6 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         coverUrl: profileImageUrl(profile.cover_path),
         theme: profile.theme,
         sidebarCollapsed: profile.sidebar_collapsed,
+        zoomCallerId: profile.zoom_caller_id,
       }}
       callsDue={callsDue}
     >

@@ -122,45 +122,64 @@ function zones(now = new Date()) {
   return { day, night }
 }
 
-/** Exactly one zp-make-call, with the lead's E.164 number (and a valid caller ID if the build sets one). */
-async function expectOneCall(zoom: { made: () => Promise<unknown[]> }, number: string) {
-  await expect.poll(zoom.made).toEqual([{ type: "zp-make-call", data: expect.objectContaining({ number, autoDial: true }) }])
-  const [sent] = (await zoom.made()) as { data: { callerId?: unknown } }[]
-  if (sent.data.callerId !== undefined) expect(sent.data.callerId).toMatch(/^\+[1-9]\d{6,14}$/)
+/**
+ * Exactly one zp-make-call, with the lead's E.164 number. No callerId unless the user saved one
+ * on My profile (the company number from the build is never sent on its own).
+ */
+async function expectOneCall(zoom: { made: () => Promise<unknown[]> }, number: string, callerId?: string) {
+  await expect.poll(zoom.made).toEqual([{ type: "zp-make-call", data: { number, autoDial: true, ...(callerId ? { callerId } : {}) } }])
 }
 
 /** A browser where Zoom has answered a call before (so the CRM knows it's signed in). */
+/** The CRM's message when Zoom doesn't place a call, in the phone panel. */
+async function expectCouldntPlace(page: Page) {
+  const panel = page.getByTestId("zoom-call-failed")
+  await expect(panel).toContainText("Zoom couldn't place this call.")
+  await expect(panel).toContainText("Open the Zoom desktop app signed in as you, and check your caller ID in the phone panel.")
+}
+
 const zoomSignedInBefore = (page: Page) => page.addInitScript(() => window.localStorage.setItem("crm.zoomPhone.signedIn", "1"))
 
 /**
- * Stands in for Zoom's Smart Embed: says it's ready, then answers zp-make-call with ringing,
- * connected and ended events (and a recording) like Zoom does. "silent" ignores the call.
+ * Stands in for Zoom's Smart Embed: sends zp-ready (after `readyAfterMs`), then answers
+ * zp-make-call with ringing, connected and ended events (and a recording) like Zoom does.
+ * "silent" ignores the call; "no-device" reports Zoom's "No available device" error.
  */
-async function fakeZoom(page: Page, mode: "answer" | "silent" = "answer") {
+async function fakeZoom(page: Page, mode: "answer" | "silent" | "no-device" = "answer", { readyAfterMs = 0 } = {}) {
   const callId = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const script = `
     window.made = [];
+    window.got = [];
     let n = 0;
     const send = (type, data) => parent.postMessage({ id: "ev-" + (++n) + "-${callId}", type, data }, "*");
     window.addEventListener("message", (e) => {
       const m = e.data || {};
+      window.got.push({ type: m.type, at: Date.now() });
       if (m.type !== "zp-make-call") return;
       window.made.push(m);
       if (${JSON.stringify(mode)} === "silent") return;
+      if (${JSON.stringify(mode)} === "no-device") {
+        // Zoom doesn't document its error events; this one carries personal data the log must drop.
+        return send("zp-call-failed-event", { errorCode: 3001, message: "No available device", callee: { phoneNumber: m.data.number }, userName: "E2E Advisor A" });
+      }
       const callee = { phoneNumber: m.data.number };
       send("zp-call-ringing-event", { callId: "${callId}", direction: "outbound", callee });
       setTimeout(() => send("zp-call-connected-event", { callId: "${callId}", direction: "outbound", callee }), 300);
       setTimeout(() => send("zp-call-ended-event", { callId: "${callId}", direction: "outbound", callee }), 2300);
       setTimeout(() => send("zp-call-recording-completed-event", { callId: "${callId}", recordingUrl: "https://zoom.us/recording/play/${callId}" }), 3500);
     });
-    parent.postMessage({ type: "onZoomPhoneIframeApiReady" }, "*");
+    setTimeout(() => parent.postMessage({ type: "zp-ready" }, "*"), ${readyAfterMs});
   `
   await page.route(`${ZOOM_EMBED_URL}**`, (route) =>
     route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Zoom Phone</title><p>Fake Zoom Phone</p><script>${script}</script>` }),
   )
+  const read = async <T,>(key: "made" | "got") =>
+    ((await page.frame({ url: (u) => u.href.startsWith(ZOOM_EMBED_URL) })?.evaluate((k) => (window as unknown as Record<string, unknown>)[k], key)) ?? []) as T[]
   return {
     callId,
-    made: async () => (await page.frame({ url: (u) => u.href.startsWith(ZOOM_EMBED_URL) })?.evaluate(() => (window as unknown as { made: unknown[] }).made)) ?? [],
+    made: () => read<unknown>("made"),
+    /** Every message the CRM sent the embed, in order, with the time it arrived. */
+    got: () => read<{ type: string; at: number }>("got"),
   }
 }
 
@@ -319,9 +338,139 @@ test.describe("Zoom Phone in the CRM", () => {
     await page.goto(`/leads?lead=${ids.day}`)
     await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
     await expect.poll(zoom.made).toHaveLength(1)
-    await expect(page.getByText("Zoom didn't start the call")).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByTestId("zoom-phone")).toHaveAttribute("data-status", "no_response")
+    await expect(page.getByTestId("zoom-phone")).toHaveAttribute("data-status", "no_response", { timeout: 30_000 })
+    await expectCouldntPlace(page)
     await expect(page.getByTestId("zoom-sign-in")).toHaveCount(0)
+  })
+
+  test("Zoom's \"No available device\": the CRM explains, offers Copy number and logs Zoom's event without personal data", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    const logged: string[] = []
+    page.on("console", async (m) => {
+      if (m.text().startsWith("[Zoom Phone]")) logged.push(JSON.stringify(await Promise.all(m.args().map((a) => a.jsonValue()))))
+    })
+    await zoomSignedInBefore(page)
+    const zoom = await fakeZoom(page, "no-device")
+    await page.goto(`/leads?lead=${ids.day}`)
+    await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
+    await expect.poll(zoom.made).toHaveLength(1)
+
+    const phone = page.getByTestId("zoom-phone")
+    await expect(phone).toHaveAttribute("data-status", "failed")
+    await expectCouldntPlace(page)
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Zoom couldn't place this call." })
+    await expect(toast).toContainText("Open the Zoom desktop app signed in as you, and check your caller ID in the phone panel.")
+
+    // Copy number (the toast's, and the panel's for later) puts the lead's E.164 on the clipboard.
+    await toast.getByRole("button", { name: "Copy number" }).click()
+    await expect(page.getByText("Number copied")).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PHONES.day)
+    await page.evaluate(() => navigator.clipboard.writeText(""))
+    await page.getByTestId("zoom-call-failed").locator("button", { hasText: "Copy number" }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(PHONES.day)
+
+    // Zoom's whole event is in the console, minus the number and the name.
+    await expect.poll(() => logged.join("\n")).toContain("[Zoom Phone] error event")
+    const log = logged.join("\n")
+    for (const kept of ["zp-call-failed-event", "No available device", "3001"]) expect(log).toContain(kept)
+    for (const personal of [PHONES.day, PHONES.day.slice(2), "E2E Advisor A"]) expect(log).not.toContain(personal)
+
+    // Nothing is saved for a call Zoom didn't place.
+    const { count } = await adminClient().from("calls").select("id", { count: "exact", head: true }).eq("lead_id", ids.day).eq("source", "zoom").gte("created_at", new Date(Date.now() - 60_000).toISOString())
+    expect(count).toBe(0)
+  })
+
+  test("a Call click before Zoom is ready waits for zp-ready, zp-init-config and 1.5 seconds", async ({ page }) => {
+    const zoom = await fakeZoom(page, "silent", { readyAfterMs: 2000 })
+    await page.goto(`/leads?lead=${ids.day}`)
+    const call = page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button")
+    await call.click()
+    // Queued, not dropped: the button says it's starting while Zoom loads.
+    await expect(call).toHaveAttribute("aria-disabled", "true")
+    await expectOneCall(zoom, PHONES.day)
+    const got = await zoom.got()
+    const init = got.find((m) => m.type === "zp-init-config")
+    const make = got.find((m) => m.type === "zp-make-call")
+    expect(got.map((m) => m.type).filter((t) => t.startsWith("zp-"))).toEqual(["zp-init-config", "zp-make-call"])
+    expect(make!.at - init!.at).toBeGreaterThanOrEqual(1450)
+  })
+})
+
+test.describe("Zoom caller ID on My profile", () => {
+  test.use({ storageState: authFile("career_advisor") })
+  const phone = "+16175550184"
+  let leadId = ""
+
+  test.beforeAll(async () => {
+    const db = adminClient()
+    await db.from("leads").delete().eq("phone_e164", phone)
+    const { data, error } = await db
+      .from("leads")
+      .insert({ full_name: "E2E Lead Zoom Caller ID", phone_e164: phone, owner_id: state().users.career_advisor, timezone: zones().day, market: "USA" })
+      .select("id")
+      .single()
+    if (error) throw error
+    leadId = data.id
+  })
+
+  test.afterAll(async () => {
+    const db = adminClient()
+    await db.from("profiles").update({ zoom_caller_id: null }).eq("id", state().users.career_advisor)
+    await db.from("leads").delete().eq("id", leadId)
+  })
+
+  test("zp-make-call has no callerId by default, and the user's saved caller ID once set", async ({ page }) => {
+    const db = adminClient()
+    await db.from("profiles").update({ zoom_caller_id: null }).eq("id", state().users.career_advisor)
+
+    // Default: no callerId, so Zoom uses the user's own default number.
+    let zoom = await fakeZoom(page, "silent")
+    await page.goto(`/leads?lead=${leadId}`)
+    await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
+    await expectOneCall(zoom, phone)
+
+    // Save a caller ID on My profile (any format; stored as E.164).
+    await page.goto("/profile")
+    const field = page.getByLabel("Zoom caller ID")
+    await expect(field).toHaveValue("")
+    const company = process.env.NEXT_PUBLIC_ZOOM_CALLER_ID
+    if (company) {
+      // The company number is offered, never used unless chosen.
+      await page.getByRole("button", { name: /^Use the company number/ }).click()
+      await expect(field).not.toHaveValue("")
+    }
+    await field.fill("not a number")
+    await page.getByRole("button", { name: "Save changes" }).click()
+    await expect(page.locator("form").getByRole("alert")).toContainText("Enter your Zoom number with its country code")
+    await field.fill("(617) 555-0199")
+    await page.getByRole("button", { name: "Save changes" }).click()
+    await expect(page.getByText("Profile saved")).toBeVisible()
+    await expect(field).toHaveValue("+1 (617) 555-0199")
+    const { data: saved } = await db.from("profiles").select("zoom_caller_id").eq("id", state().users.career_advisor).single()
+    expect(saved?.zoom_caller_id).toBe("+16175550199")
+
+    // Now the call carries it.
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+    zoom = await fakeZoom(page, "silent")
+    await page.goto(`/leads?lead=${leadId}`)
+    await page.getByRole("dialog").filter({ has: page.getByTestId("lead-name") }).getByTestId("call-button").click()
+    await expectOneCall(zoom, phone, "+16175550199")
+
+    // Clearing it goes back to Zoom's default.
+    await page.goto("/profile")
+    await page.getByLabel("Zoom caller ID").fill("")
+    await page.getByRole("button", { name: "Save changes" }).click()
+    await expect(page.getByText("Profile saved")).toBeVisible()
+    const { data: cleared } = await db.from("profiles").select("zoom_caller_id").eq("id", state().users.career_advisor).single()
+    expect(cleared?.zoom_caller_id).toBeNull()
+  })
+
+  test("people who don't call have no caller ID field", async ({ browser }) => {
+    const page = await browser.newPage({ storageState: authFile("lead_gen") })
+    await page.goto("/profile")
+    await expect(page.getByLabel("Display name")).toBeVisible()
+    await expect(page.getByLabel("Zoom caller ID")).toHaveCount(0)
+    await page.close()
   })
 })
 
