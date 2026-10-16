@@ -36,6 +36,8 @@ type AuthFormSplitScreenProps = {
   description: string
   imageSrc: string
   imageAlt: string
+  /** md and up: replaces the image in the right half (the login page's 3D logo). The phone banner keeps the image. */
+  panel?: React.ReactNode
   forgotPasswordHref: string
   /** Under the form, e.g. who to ask for an account. */
   footer: React.ReactNode
@@ -64,6 +66,7 @@ export function AuthFormSplitScreen({
   description,
   imageSrc,
   imageAlt,
+  panel,
   forgotPasswordHref,
   footer,
   actions,
@@ -242,12 +245,16 @@ export function AuthFormSplitScreen({
         </main>
       </div>
 
-      {/* md and up: the image fills the right half and stays put while the form scrolls. It's cropped
-          toward the right, where the StarTech star and wordmark are. Covering a full-height panel
-          makes the 16:9 image about 178vh wide, so `sizes` asks for that, not just half the screen. */}
+      {/* md and up: the panel (or the image) fills the right half and stays put while the form scrolls.
+          The image is cropped toward the right, where the StarTech star and wordmark are. Covering a
+          full-height panel makes the 16:9 image about 178vh wide, so `sizes` asks for that. */}
       <div className="relative hidden w-1/2 overflow-hidden md:sticky md:top-0 md:block md:h-dvh">
-        <Image src={imageSrc} alt={imageAlt} fill sizes="max(50vw, 178vh)" fetchPriority="high" className="object-cover object-[95%_50%]" />
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-black/10 to-transparent" />
+        {panel ?? (
+          <>
+            <Image src={imageSrc} alt={imageAlt} fill sizes="max(50vw, 178vh)" fetchPriority="high" className="object-cover object-[95%_50%]" />
+            <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-black/10 to-transparent" />
+          </>
+        )}
         <div aria-hidden className="absolute inset-y-0 left-0 hidden w-24 bg-linear-to-r from-black/10 to-transparent dark:block" />
       </div>
     </div>

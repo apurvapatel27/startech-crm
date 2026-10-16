@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react"
 import { HeadsetIcon, SheetIcon, ShieldCheckIcon, UsersRoundIcon } from "lucide-react"
 
 import { signIn } from "@/app/(auth)/actions"
+import { LoginHero } from "@/components/login/login-hero"
 import { Logo } from "@/components/shell/logo"
 import { ThemeToggle } from "@/components/shell/theme-toggle"
 import { AuthFormSplitScreen, type AuthNotice } from "@/components/ui/login"
@@ -57,6 +58,7 @@ export function LoginForm({ next, notice }: Props) {
       description="Sign in to StarTech CRM"
       imageSrc="/images/startech-login.png"
       imageAlt="StarTech Career LLC"
+      panel={<LoginHero alt="StarTech Career LLC" />}
       forgotPasswordHref="/forgot-password"
       footer="Need an account? Ask your admin."
       notice={notice}

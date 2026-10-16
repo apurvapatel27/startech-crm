@@ -602,3 +602,81 @@
     --offset-right: calc(360px + 2rem) !important;
   }
 }
+
+/* Login hero (login-hero.tsx): the 3D StarTech logo in the login page's right half.
+   The 4:3 frame covers the panel, but never so wide that the star, STARTECH or CAREER LLC is
+   cropped (at least ~900 of the video's 1440 px stay visible, after the 1.06 tilt scale). Where it
+   doesn't reach the panel's edges, the background shows the video's own colours, grey for the
+   intro's first 4 s and blue after, and the frame's edges fade into it, so no edge ever shows.
+   Before hydration, <html data-login-intro> (login-hero-script.tsx) picks the intro's first frame
+   or the still; after, the component's data-mode and data-phase do. */
+.login-hero {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.login-hero-bg {
+  position: absolute;
+  inset: 0;
+}
+.login-hero-bg-grey {
+  background: radial-gradient(ellipse 75% 65% at 50% 50%, #d3d2d0, #c8c7c4 60%, #bfbeba);
+}
+.login-hero-bg-blue {
+  background: radial-gradient(ellipse 75% 65% at 50% 50%, #7a94a9, #7690a5 55%, #688096);
+}
+.login-hero-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-hero-float {
+  flex: none;
+  width: min(max(100cqw, 133.334cqh), 150cqw);
+  perspective: 1200px;
+}
+.login-hero-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  will-change: transform;
+  mask-image:
+    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  mask-composite: intersect;
+}
+.login-hero-poster,
+.login-hero-video,
+.login-hero-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+html[data-login-intro="play"] .login-hero:not([data-mode]) :is(.login-hero-still, .login-hero-bg-blue),
+.login-hero[data-phase="playing"] :is(.login-hero-still, .login-hero-bg-blue) {
+  opacity: 0;
+}
+.login-hero-glare {
+  position: absolute;
+  left: 15%;
+  top: 15%;
+  width: 70%;
+  height: 70%;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.login-hero-glare-light {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-hero-video {
+    display: none;
+  }
+}
