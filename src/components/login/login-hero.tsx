@@ -85,6 +85,9 @@ export function LoginHero({ alt }: { alt: string }) {
     v.addEventListener("playing", onPlaying)
     v.addEventListener("ended", finish)
     v.addEventListener("error", onError, true)
+    // Signing in ends the intro, and removing the video stops its download, so on a slow
+    // connection the sign-in and the next page don't share the bandwidth with it.
+    document.addEventListener("submit", finish, true)
     frame = requestAnimationFrame(sync)
     // Autoplay can be refused (power saving, browser settings): show the still.
     v.play().catch(finish)
@@ -96,6 +99,7 @@ export function LoginHero({ alt }: { alt: string }) {
       v.removeEventListener("playing", onPlaying)
       v.removeEventListener("ended", finish)
       v.removeEventListener("error", onError, true)
+      document.removeEventListener("submit", finish, true)
     }
   }, [intro])
 

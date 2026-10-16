@@ -34,6 +34,15 @@ test("plays the intro once per browser session, then shows its last frame", asyn
   await expect(video(page)).toHaveCount(0)
 })
 
+test("signing in ends the intro so the video stops downloading", async ({ page }) => {
+  await page.goto("/login")
+  await formReady(page)
+  await expect(video(page)).toBeVisible()
+  await page.getByRole("button", { name: /^sign in$/i }).click()
+  await expect(video(page)).toHaveCount(0, { timeout: 2_000 })
+  await expect(page.getByTestId("login-hero-still")).toHaveCSS("opacity", "1")
+})
+
 test("shows the still when the video can't load", async ({ page }) => {
   await page.route("**/images/login-3d/login-intro.*", (route) => route.abort())
   await page.goto("/login")
